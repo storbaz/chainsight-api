@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     ETHERSCAN_API_KEY: str = ""
     GOLDRUSH_API_KEY: str = ""
 
+    ADMIN_API_KEY: str = ""
+    RAPIDAPI_PROXY_SECRET: str = ""
+
     CACHE_TTL: int = 60
 
 
