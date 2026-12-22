@@ -7,7 +7,7 @@ router = APIRouter(prefix="/whales", tags=["Whales"])
 
 @router.get("/eth")
 async def get_eth_large_transactions(
-    min_value: float = Query(100, ge=1, description="Minimum transaction value in USD"),
+    min_value: float = Query(100, ge=1, description="Minimum amount in the chain's native coin (e.g. ETH, BTC)"),
     limit: int = Query(20, ge=1, le=100, description="Max results to return"),
 ):
     """Get recent large Ethereum transactions (whale movements)."""
@@ -17,10 +17,10 @@ async def get_eth_large_transactions(
 @router.get("/chain/{chain}")
 async def get_chain_whales(
     chain: str,
-    min_value: float = Query(100, ge=1, description="Minimum transaction value in USD"),
+    min_value: float = Query(100, ge=1, description="Minimum amount in the chain's native coin (e.g. ETH, BTC)"),
     limit: int = Query(20, ge=1, le=100, description="Max results to return"),
 ):
-    """Get whale transactions on any supported chain (eth, btc, bsc, sol, polygon, arbitrum, base, optimism, avalanche)."""
+    """Get large transfers of major exchange wallets on bitcoin, ethereum, polygon, arbitrum or avalanche. Solana is also accepted, without amounts."""
     if chain not in CHAINS:
         raise HTTPException(status_code=400, detail=f"Chain '{chain}' not supported. Use: {list(CHAINS.keys())}")
     return await whale_service.get_whale_transactions(chain=chain, min_value=min_value, limit=limit)
