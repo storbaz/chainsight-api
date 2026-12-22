@@ -2,7 +2,7 @@ import time
 import httpx
 from cachetools import TTLCache
 
-cache = TTLCache(maxsize=200, ttl=300)
+cache = TTLCache(maxsize=200, ttl=3600)
 http_client = httpx.AsyncClient(timeout=15)
 
 FRANKFURTER_BASE = "https://api.frankfurter.dev/v1"

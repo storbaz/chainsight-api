@@ -2,7 +2,7 @@ import httpx
 from cachetools import TTLCache
 from app.config import settings
 
-cache = TTLCache(maxsize=100, ttl=120)
+cache = TTLCache(maxsize=100, ttl=600)
 
 
 class DeFiService:

@@ -368,7 +368,11 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
     load();setInterval(load,60000);
   }
 })();"""
-        return Response(content=js, media_type="application/javascript")
+        return Response(
+            content=js,
+            media_type="application/javascript",
+            headers={"Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"},
+        )
 
     @app.get("/dashboard", response_class=HTMLResponse, tags=["Dashboard"])
     async def dashboard():

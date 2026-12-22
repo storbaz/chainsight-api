@@ -3,7 +3,7 @@ import re
 import xml.etree.ElementTree as ET
 from cachetools import TTLCache
 
-cache = TTLCache(maxsize=50, ttl=600)
+cache = TTLCache(maxsize=50, ttl=1800)
 http_client = httpx.AsyncClient(timeout=10, headers={"User-Agent": "Mozilla/5.0"})
 
 
