@@ -15,10 +15,10 @@ async def lifespan(app: FastAPI):
     import httpx
 
     async def keep_alive():
+        client = httpx.AsyncClient(timeout=5)
         while True:
             try:
-                async with httpx.AsyncClient(timeout=5) as client:
-                    await client.get("https://chainsight-api.onrender.com/ping")
+                await client.get("https://chainsight-api.onrender.com/ping")
             except Exception:
                 pass
             await asyncio.sleep(480)

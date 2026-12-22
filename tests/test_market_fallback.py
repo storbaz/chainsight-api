@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from app.services import market_service as market_module
@@ -67,3 +68,27 @@ async def test_compare_keeps_requested_order_with_coingecko(service, monkeypatch
     monkeypatch.setattr(service, "_fetch_with_retry", by_market_cap)
     result = await service.compare_coins("ethereum", "bitcoin")
     assert (result["coin1"]["id"], result["coin2"]["id"]) == ("ethereum", "bitcoin")
+
+
+@pytest.mark.anyio
+async def test_detail_fallback(service):
+    detail = await service.get_coin_detail("bitcoin", "eur")
+    assert (detail["id"], detail["symbol"], detail["current_price"]) == ("bitcoin", "BTC", 100)
+    assert "error" in await service.get_coin_detail("unknown", "eur")
+
+
+@pytest.mark.anyio
+async def test_rate_limited_coingecko_is_left_alone_for_a_while(monkeypatch):
+    calls = []
+
+    class FakeClient:
+        async def get(self, url, params):
+            calls.append(url)
+            return httpx.Response(429, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(market_module, "http_client", FakeClient())
+    svc = MarketService()
+    for _ in range(3):
+        with pytest.raises(Exception):
+            await svc._fetch_with_retry("https://coingecko.example", {})
+    assert len(calls) == 1

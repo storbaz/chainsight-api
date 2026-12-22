@@ -1,5 +1,7 @@
 import asyncio
+import logging
 import math
+import time
 import httpx
 from cachetools import TTLCache
 from app.config import settings
@@ -7,6 +9,11 @@ from app.config import settings
 cache = TTLCache(maxsize=100, ttl=300)
 stale_cache: dict = {}
 http_client = httpx.AsyncClient(timeout=15)
+logger = logging.getLogger(__name__)
+
+# CoinGecko often rejects Render's shared IP. Going straight to the backup for a
+# while is much faster than retrying on every request.
+COINGECKO_COOLDOWN = 60
 
 
 # CoinGecko IDs whose CoinPaprika ID cannot be derived from the coin name.
@@ -32,21 +39,28 @@ def _find_paprika(coins: list[dict], requested: str) -> dict | None:
 
 class MarketService:
 
+    def __init__(self):
+        self._coingecko_blocked_until = 0.0
+
     async def _fetch_with_retry(self, url: str, params: dict, retries: int = 3) -> dict:
         for attempt in range(retries):
+            if time.monotonic() < self._coingecko_blocked_until:
+                raise RuntimeError("CoinGecko is rate limiting us")
             try:
                 resp = await http_client.get(url, params=params)
-                if resp.status_code == 429:
-                    if attempt < retries - 1:
-                        await asyncio.sleep(3 * (attempt + 1))
-                        continue
-                    raise Exception("Rate limited")
                 resp.raise_for_status()
                 return resp.json()
-            except Exception:
+            except httpx.HTTPStatusError as e:
+                status = e.response.status_code
+                if status in (403, 429):
+                    logger.warning(f"CoinGecko answered {status}, using backups for {COINGECKO_COOLDOWN}s")
+                    self._coingecko_blocked_until = time.monotonic() + COINGECKO_COOLDOWN
+                if status < 500 or attempt == retries - 1:
+                    raise
+            except (httpx.HTTPError, ValueError):
                 if attempt == retries - 1:
                     raise
-                await asyncio.sleep(3 * (attempt + 1))
+            await asyncio.sleep(attempt + 1)
 
     async def _fetch_paprika_top(self, limit: int = 10) -> list[dict]:
         try:
@@ -145,9 +159,17 @@ class MarketService:
             stale_cache[key] = result
             return result
         except Exception:
-            if key in stale_cache:
-                return stale_cache[key]
-            return {"error": "not_found"}
+            pass
+        # Fallback: CoinPaprika
+        try:
+            result = await self._fetch_paprika_detail(coin_id, currency)
+            if result:
+                cache[key] = result
+                stale_cache[key] = result
+                return result
+        except Exception:
+            pass
+        return stale_cache.get(key, {"error": "not_found"})
 
     async def get_global_data(self) -> dict:
         key = "global"
@@ -164,6 +186,24 @@ class MarketService:
                 "active_cryptocurrencies": d.get("active_cryptocurrencies", 0),
                 "markets": d.get("markets", 0),
                 "market_cap_change_percentage_24h_usd": d.get("market_cap_change_percentage_24h_usd", 0),
+            }
+            cache[key] = result
+            stale_cache[key] = result
+            return result
+        except Exception:
+            pass
+        # Fallback: CoinPaprika, only in USD
+        try:
+            resp = await http_client.get("https://api.coinpaprika.com/v1/global")
+            resp.raise_for_status()
+            d = resp.json()
+            result = {
+                "total_market_cap": {"usd": d["market_cap_usd"]},
+                "total_volume": {"usd": d["volume_24h_usd"]},
+                "market_cap_percentage": {"btc": d["bitcoin_dominance_percentage"]},
+                "active_cryptocurrencies": d["cryptocurrencies_number"],
+                "markets": None,
+                "market_cap_change_percentage_24h_usd": d["market_cap_change_24h"],
             }
             cache[key] = result
             stale_cache[key] = result
@@ -195,15 +235,46 @@ class MarketService:
         except Exception:
             return stale_cache.get(key, [])
 
+    async def _fetch_paprika_tickers(self, currency: str) -> list[dict]:
+        resp = await http_client.get(
+            "https://api.coinpaprika.com/v1/tickers",
+            params={"limit": 200, "quotes": currency.upper()},
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    async def _fetch_paprika_detail(self, coin_id: str, currency: str) -> dict | None:
+        c = _find_paprika(await self._fetch_paprika_tickers(currency), coin_id)
+        if not c:
+            return None
+        q = c["quotes"][currency.upper()]
+        return {
+            "id": coin_id,
+            "symbol": c.get("symbol"),
+            "name": c.get("name"),
+            "description": "",
+            "current_price": q.get("price", 0),
+            "market_cap": q.get("market_cap", 0),
+            "market_cap_rank": c.get("rank"),
+            "total_volume": q.get("volume_24h", 0),
+            "high_24h": None,
+            "low_24h": None,
+            "price_change_percentage_24h": q.get("percent_change_24h", 0),
+            "price_change_percentage_7d": q.get("percent_change_7d"),
+            "price_change_percentage_30d": q.get("percent_change_30d"),
+            "circulating_supply": round(q["market_cap"] / q["price"]) if q.get("market_cap") and q.get("price") else None,
+            "total_supply": c.get("total_supply"),
+            "max_supply": c.get("max_supply"),
+            "ath": q.get("ath_price"),
+            "ath_change_percentage": q.get("percent_from_price_ath"),
+            "ath_date": q.get("ath_date") or "",
+            "last_updated": c.get("last_updated") or "",
+        }
+
     async def _fetch_paprika_coins(self, ids: list[str], currency: str) -> list[dict]:
         """CoinPaprika data for the requested coins, in request order and with the requested IDs."""
         cur = currency.upper()
-        resp = await http_client.get(
-            "https://api.coinpaprika.com/v1/tickers",
-            params={"limit": 200, "quotes": cur},
-        )
-        resp.raise_for_status()
-        tickers = resp.json()
+        tickers = await self._fetch_paprika_tickers(currency)
         result = []
         for coin_id in ids:
             c = _find_paprika(tickers, coin_id)
@@ -406,7 +477,6 @@ class MarketService:
         # Fallback: Yahoo Finance (no rate limit)
         yahoo_symbol = self._coin_id_to_yahoo(coin_id)
         try:
-            import time
             period2 = int(time.time())
             period1 = period2 - (days * 86400)
             resp = await http_client.get(
@@ -488,7 +558,6 @@ class MarketService:
                 if len(prices) < 3:
                     yahoo_sym = self._coin_id_to_yahoo(cid)
                     try:
-                        import time
                         period2 = int(time.time())
                         period1 = period2 - (days * 86400)
                         resp = await http_client.get(
@@ -546,7 +615,6 @@ class MarketService:
 
     async def _fetch_sp500_prices(self, days: int) -> list[float]:
         try:
-            import time
             period2 = int(time.time())
             period1 = period2 - (days * 86400)
             resp = await http_client.get(
