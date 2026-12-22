@@ -2,3 +2,4 @@ pytest
 anyio
 pytest-anyio
 httpx
+aiosqlite

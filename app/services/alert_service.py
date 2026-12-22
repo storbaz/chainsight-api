@@ -1,28 +1,26 @@
-import json
 import asyncio
 import ipaddress
+import logging
 import secrets
 import socket
-import httpx
-from pathlib import Path
+import time
 from urllib.parse import urlsplit
 
-ALERTS_FILE = Path(__file__).parent.parent.parent / "data" / "alerts.json"
+import httpx
+
+from app.config import settings
+from app.services.alert_store import AlertStore
+from app.services.chains import CHAINS
+from app.services.whale_service import whale_service
+
+logger = logging.getLogger(__name__)
 http_client = httpx.AsyncClient(timeout=10)
 
-
-def _load_alerts() -> list[dict]:
-    try:
-        if ALERTS_FILE.exists():
-            return json.loads(ALERTS_FILE.read_text())
-    except Exception:
-        pass
-    return []
-
-
-def _save_alerts(alerts: list[dict]):
-    ALERTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    ALERTS_FILE.write_text(json.dumps(alerts, indent=2))
+# Solana transactions come without an amount, so a threshold cannot be applied.
+ALERT_CHAINS = [c for c in CHAINS if c != "solana"]
+ALERT_TYPES = ["whale_transfer"]
+MAX_ALERTS_PER_USER = 20
+MAX_TX_AGE = 24 * 3600
 
 
 async def is_public_url(url: str) -> bool:
@@ -45,21 +43,33 @@ def _public(alert: dict) -> dict:
     return {k: v for k, v in alert.items() if k != "owner"}
 
 
+def _timestamp(tx: dict) -> int:
+    try:
+        return int(tx.get("timestamp") or 0)
+    except ValueError:
+        return 0
+
+
 class AlertService:
 
-    def create_alert(
-        self,
-        owner: str,
-        webhook_url: str,
-        alert_type: str,
-        threshold: float = 100,
-        chain: str = "ethereum",
-        label: str = "",
-    ) -> dict:
-        alerts = _load_alerts()
-        alert_id = f"alert_{secrets.token_hex(8)}"
+    def __init__(self):
+        self._store: AlertStore | None = None
+
+    @property
+    def enabled(self) -> bool:
+        return bool(settings.DATABASE_URL)
+
+    @property
+    def store(self) -> AlertStore:
+        if self._store is None:
+            self._store = AlertStore(settings.DATABASE_URL)
+        return self._store
+
+    async def create_alert(
+        self, owner: str, webhook_url: str, alert_type: str, threshold: float, chain: str, label: str
+    ) -> dict | None:
         alert = {
-            "id": alert_id,
+            "id": f"alert_{secrets.token_hex(8)}",
             "owner": owner,
             "webhook_url": webhook_url,
             "alert_type": alert_type,
@@ -67,74 +77,66 @@ class AlertService:
             "chain": chain,
             "label": label,
             "active": True,
-            "created_at": str(asyncio.get_event_loop().time()),
+            "created_at": int(time.time()),
             "trigger_count": 0,
         }
-        alerts.append(alert)
-        _save_alerts(alerts)
+        if not await self.store.create(alert, MAX_ALERTS_PER_USER):
+            return None
         return _public(alert)
 
-    def list_alerts(self, owner: str) -> list[dict]:
-        return [_public(a) for a in _load_alerts() if a.get("owner") == owner]
+    async def list_alerts(self, owner: str) -> list[dict]:
+        return [_public(a) for a in await self.store.list_for(owner)]
 
-    def delete_alert(self, alert_id: str, owner: str) -> bool:
-        alerts = _load_alerts()
-        before = len(alerts)
-        alerts = [a for a in alerts if a["id"] != alert_id or a.get("owner") != owner]
-        if len(alerts) < before:
-            _save_alerts(alerts)
-            return True
-        return False
+    async def delete_alert(self, alert_id: str, owner: str) -> bool:
+        return await self.store.delete(alert_id, owner)
 
-    def toggle_alert(self, alert_id: str, owner: str) -> dict | None:
-        alerts = _load_alerts()
-        for a in alerts:
-            if a["id"] == alert_id and a.get("owner") == owner:
-                a["active"] = not a["active"]
-                _save_alerts(alerts)
-                return _public(a)
-        return None
+    async def toggle_alert(self, alert_id: str, owner: str) -> dict | None:
+        alert = await self.store.toggle(alert_id, owner)
+        return _public(alert) if alert else None
 
-    async def check_and_trigger(self, transactions: list[dict], alerts: list[dict] | None = None):
-        if alerts is None:
-            alerts = _load_alerts()
+    async def check_and_trigger(self) -> int:
+        """Send every new matching transaction to its webhooks. Returns how many were delivered."""
+        active, delivered = await self.store.snapshot()
+        sent = 0
+        for chain in {a["chain"] for a in active}:
+            txs = await whale_service.get_whale_transactions(chain=chain, min_value=1, limit=100)
+            for alert in active:
+                if alert["chain"] == chain:
+                    sent += await self._notify(alert, txs, delivered)
+        return sent
 
-        active = [a for a in alerts if a.get("active") and a.get("alert_type") == "whale_transfer"]
-        if not active:
-            return
-
-        triggered = []
-        for tx in transactions:
-            if isinstance(tx, dict) and "value" in tx:
-                value = tx["value"]
-                for alert in active:
-                    if value >= alert.get("threshold", 100):
-                        payload = {
-                            "alert_id": alert["id"],
-                            "type": "whale_transfer",
-                            "threshold": alert["threshold"],
-                            "transaction": tx,
-                            "label": alert.get("label", ""),
-                        }
-                        # Re-checked here because DNS may have changed since creation.
-                        if not await is_public_url(alert["webhook_url"]):
-                            continue
-                        try:
-                            resp = await http_client.post(
-                                alert["webhook_url"],
-                                json=payload,
-                                timeout=5,
-                            )
-                            if resp.status_code < 300:
-                                triggered.append(alert["id"])
-                                alerts_list = _load_alerts()
-                                for a in alerts_list:
-                                    if a["id"] == alert["id"]:
-                                        a["trigger_count"] = a.get("trigger_count", 0) + 1
-                                _save_alerts(alerts_list)
-                        except Exception:
-                            pass
-        return triggered
+    async def _notify(self, alert: dict, txs: list[dict], delivered: set[tuple[str, str]]) -> int:
+        symbol = CHAINS[alert["chain"]]["symbol"]
+        oldest = max(alert["created_at"], int(time.time()) - MAX_TX_AGE)
+        pending = {
+            tx["hash"]: tx for tx in txs
+            if tx.get("hash")
+            and tx.get("token_symbol") == symbol
+            and tx.get("value", 0) >= alert["threshold"]
+            and _timestamp(tx) >= oldest
+            and (alert["id"], tx["hash"]) not in delivered
+        }
+        # Re-checked here because DNS may have changed since creation.
+        if not pending or not await is_public_url(alert["webhook_url"]):
+            return 0
+        sent = 0
+        for tx_hash, tx in pending.items():
+            payload = {
+                "alert_id": alert["id"],
+                "type": alert["alert_type"],
+                "threshold": alert["threshold"],
+                "transaction": tx,
+                "label": alert["label"],
+            }
+            try:
+                resp = await http_client.post(alert["webhook_url"], json=payload, timeout=5)
+            except httpx.HTTPError:
+                break
+            if resp.status_code >= 300:
+                break  # Retried on the next run.
+            await self.store.record_delivery(alert["id"], tx_hash, keep_seconds=2 * MAX_TX_AGE)
+            sent += 1
+        return sent
 
 
 alert_service = AlertService()

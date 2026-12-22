@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     ADMIN_API_KEY: str = ""
     RAPIDAPI_PROXY_SECRET: str = ""
+    DATABASE_URL: str = ""
 
     CACHE_TTL: int = 60
 

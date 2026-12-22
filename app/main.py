@@ -1,9 +1,12 @@
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from app.config import settings
 from app.api.v1 import market, defi, whales, health, alerts, news, admin, security, signals, forex, admin_publish
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -21,21 +24,18 @@ async def lifespan(app: FastAPI):
             await asyncio.sleep(480)
 
     async def whale_monitor():
-        from app.services.whale_service import whale_service
         from app.services.alert_service import alert_service
         await asyncio.sleep(30)
         while True:
             try:
-                txs = await whale_service.get_eth_large_transactions(min_value_eth=50)
-                real_txs = [t for t in txs if "hash" in t]
-                if real_txs:
-                    await alert_service.check_and_trigger(real_txs)
+                await alert_service.check_and_trigger()
             except Exception:
-                pass
+                logger.exception("Whale alert check failed")
             await asyncio.sleep(300)
 
     asyncio.create_task(keep_alive())
-    asyncio.create_task(whale_monitor())
+    if settings.DATABASE_URL:
+        asyncio.create_task(whale_monitor())
     yield
 
 
