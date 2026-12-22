@@ -10,14 +10,12 @@ import httpx
 
 from app.config import settings
 from app.services.alert_store import AlertStore
-from app.services.chains import CHAINS
+from app.services.chains import ALERT_CHAINS, CHAINS
 from app.services.whale_service import whale_service
 
 logger = logging.getLogger(__name__)
 http_client = httpx.AsyncClient(timeout=10)
 
-# Solana transactions come without an amount, so a threshold cannot be applied.
-ALERT_CHAINS = [c for c in CHAINS if c != "solana"]
 ALERT_TYPES = ["whale_transfer"]
 MAX_ALERTS_PER_USER = 20
 MAX_TX_AGE = 24 * 3600
@@ -99,7 +97,7 @@ class AlertService:
         active, delivered = await self.store.snapshot()
         sent = 0
         for chain in {a["chain"] for a in active}:
-            txs = await whale_service.get_whale_transactions(chain=chain, min_value=1, limit=100)
+            txs = await whale_service.get_whale_transactions(chain=chain, min_value=1, limit=5000)
             for alert in active:
                 if alert["chain"] == chain:
                     sent += await self._notify(alert, txs, delivered)

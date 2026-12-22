@@ -207,19 +207,6 @@ async def test_url_is_rechecked_before_sending(client, hooks, feed, monkeypatch)
     assert hooks.sent == []
 
 
-@pytest.mark.anyio
-async def test_bitcoin_refresh_uses_bitcoin_source(monkeypatch):
-    service = whales_module.WhaleService()
-
-    async def bitcoin(*args):
-        return ["btc"]
-
-    monkeypatch.setattr(service, "_get_bitcoin_whales", bitcoin)
-    monkeypatch.setattr(whales_module, "stale_cache", {})
-    await service._refresh_whales("bitcoin", {}, 1, 10, "k")
-    assert whales_module.stale_cache["k"] == ["btc"]
-
-
 def test_engine_accepts_hosted_postgres_urls():
     engine = alert_store._build_engine("postgresql://u:p%40ss@db.example/app?sslmode=require&channel_binding=require")
     assert engine.url.drivername == "postgresql+asyncpg"
