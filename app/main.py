@@ -49,26 +49,25 @@ def create_app() -> FastAPI:
             "security checks (honeypot), forex/stocks, and alpha signals.\n\n"
             "---\n\n"
             "## Quick Start\n"
-            "1. **Free tier** — `/v1/market/top`, `/v1/market/coin/{id}`, `/v1/defi/protocols`, `/v1/whales/eth`\n"
-            "2. **Pro tier** — `/v1/security/honeypot/{address}`, `/v1/signals/momentum`, `/v1/signals/whale-accumulation`\n\n"
+            "1. **Market data** — `/v1/market/top`, `/v1/market/coin/{id}`, `/v1/defi/protocols`, `/v1/whales/eth`\n"
+            "2. **Security & signals** — `/v1/security/honeypot/{address}`, `/v1/signals/momentum`, `/v1/signals/whale-accumulation`\n\n"
             "---\n\n"
             "## Endpoints by Category\n"
-            "| Category | Endpoints | Auth |\n"
-            "| --- | --- | --- |\n"
-            "| Market | `/v1/market/top`, `/coin/{id}`, `/coins`, `/compare`, `/trending`, `/global`, `/history`, `/correlation`, `/fear-greed`, `/news` | Free |\n"
-            "| DeFi | `/v1/defi/protocols`, `/yields`, `/stablecoins` | Free |\n"
-            "| Whales | `/v1/whales/eth`, `/chain/{chain}`, `/gas`, `/chains` | Free |\n"
-            "| Forex | `/v1/forex/rates`, `/pairs`, `/history`, `/overview`, `/search`, `/major` | Free |\n"
-            "| Security | `/v1/security/honeypot/{address}`, `/token/{address}`, `/batch-check` | Pro |\n"
-            "| Signals | `/v1/signals/momentum`, `/whale-accumulation`, `/volume-anomaly` | Pro |\n"
-            "| Alerts | `/v1/alerts/webhook` (CRUD) | Free |\n\n"
+            "| Category | Endpoints |\n"
+            "| --- | --- |\n"
+            "| Market | `/v1/market/top`, `/coin/{id}`, `/coins`, `/compare`, `/trending`, `/global`, `/history`, `/correlation`, `/fear-greed`, `/news` |\n"
+            "| DeFi | `/v1/defi/protocols`, `/yields`, `/stablecoins` |\n"
+            "| Whales | `/v1/whales/eth`, `/chain/{chain}`, `/gas`, `/chains` |\n"
+            "| Forex | `/v1/forex/rates`, `/pairs`, `/history`, `/overview`, `/search`, `/major` |\n"
+            "| Security | `/v1/security/honeypot/{address}`, `/token/{address}`, `/batch-check` |\n"
+            "| Signals | `/v1/signals/momentum`, `/whale-accumulation`, `/volume-anomaly` |\n"
+            "| Alerts | `/v1/alerts/webhook` (CRUD, through RapidAPI only) |\n\n"
             "---\n\n"
-            "## Rate Limits\n"
-            "- Free: 60 req/min\n"
-            "- Pro: 600 req/min\n\n"
             "## Pricing\n"
-            "- **Free** — Market, DeFi, Whales, Forex, News\n"
-            "- **Pro $9.99/mo** — + Security, Alpha Signals, White-label widgets\n\n"
+            "- **Basic** (free) — 500 requests/month\n"
+            "- **Pro** ($9/mo) — 10,000 requests/month\n"
+            "- **Ultra** ($29/mo) — 50,000 requests/month\n"
+            "- **Mega** ($79/mo) — 200,000 requests/month\n\n"
             "---\n\n"
             "[RapidAPI](https://rapidapi.com/storbaz/api/chainsight) · "
             "[Telegram Bot](https://t.me/CryptoInsightAPI_bot) · "
@@ -83,11 +82,10 @@ def create_app() -> FastAPI:
             {"name": "DeFi", "description": "DeFi protocols, yields, stablecoins"},
             {"name": "Whales", "description": "On-chain whale transaction tracking across 9 chains"},
             {"name": "Forex", "description": "Forex rates, stocks, commodities via ECB + Yahoo Finance"},
-            {"name": "Security", "description": "Honeypot detection, token audit, batch safety checks (Pro)"},
-            {"name": "Signals", "description": "Alpha signals: momentum (RSI/MACD/Bollinger/Stochastic/VWAP), whale accumulation, volume anomalies (Pro)"},
+            {"name": "Security", "description": "Honeypot detection, token audit, batch safety checks"},
+            {"name": "Signals", "description": "Alpha signals: momentum (RSI/MACD/Bollinger/Stochastic/VWAP), whale accumulation, volume anomalies"},
             {"name": "Alerts", "description": "Webhook alerts for whale movements"},
             {"name": "News", "description": "Aggregated crypto news from top sources"},
-            {"name": "Admin", "description": "Internal admin endpoints"},
             {"name": "Root", "description": "API root with endpoint index"},
             {"name": "Widget", "description": "Embeddable crypto widgets for websites"},
             {"name": "Dashboard", "description": "Live analytics dashboard"},
@@ -151,7 +149,6 @@ def create_app() -> FastAPI:
                 "forex_pairs": "/v1/forex/pairs",
                 "forex_overview": "/v1/forex/overview",
                 "forex_history": "/v1/forex/history?symbol=EUR/USD&range=1mo",
-                "admin_devto": "/v1/admin/publish-devto",
             },
         }
 
@@ -247,12 +244,12 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 <div style="background:#1a1a3e;border-radius:8px;padding:16px;flex:1;min-width:200px;border:1px solid #2a2a4a">
 <div style="color:#00d4aa;font-weight:700;font-size:14px">Free</div>
 <div style="color:#888;font-size:12px;margin-top:4px">Card, Ticker, Portfolio, Whale Alerts</div>
-<div style="color:#fff;font-size:11px;margin-top:4px">Watermark included | 100 API calls/day</div>
+<div style="color:#fff;font-size:11px;margin-top:4px">Watermark included | 500 API calls/month</div>
 </div>
 <div style="background:#1a1a3e;border-radius:8px;padding:16px;flex:1;min-width:200px;border:1px solid #00d4aa">
-<div style="color:#00d4aa;font-weight:700;font-size:14px">Pro - $9.99/mo</div>
+<div style="color:#00d4aa;font-weight:700;font-size:14px">Pro - $9/mo</div>
 <div style="color:#888;font-size:12px;margin-top:4px">All widgets + no watermark + premium widgets</div>
-<div style="color:#fff;font-size:11px;margin-top:4px">Honeypot check | Alpha signals | 10,000 API calls/day</div>
+<div style="color:#fff;font-size:11px;margin-top:4px">Honeypot check | Alpha signals | 10,000 API calls/month</div>
 </div>
 </div>
 </section>
