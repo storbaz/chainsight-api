@@ -39,7 +39,9 @@ class WhaleService:
 
     async def _refresh_whales(self, chain, chain_conf, min_value, limit, key):
         try:
-            if chain == "solana":
+            if chain == "bitcoin":
+                result = await self._get_bitcoin_whales(min_value, limit, key)
+            elif chain == "solana":
                 result = await self._get_solana_whales(min_value, limit, key)
             else:
                 result = await self._get_evm_whales(chain, chain_conf, min_value, limit, key)
