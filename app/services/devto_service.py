@@ -305,7 +305,7 @@ for candle in resp.json().get("candles", []):
 
 ## Free Tier
 
-No credit card required. 100 requests/day.
+No credit card required. 500 requests/month.
 
 🔗 [RapidAPI](https://rapidapi.com/storbaz/api/chainsight) | 🔗 [GitHub](https://github.com/storbaz/chainsight-api)
 
@@ -338,8 +338,8 @@ curl "https://chainsight-api.onrender.com/v1/forex/rates?base=EUR&symbols=USD,GB
 
 - **Market Data** — Prices, trending, global metrics, correlation
 - **Whale Tracking** — 9 chains, real-time large transactions
-- **Security** — Honeypot detection, token audits (Pro)
-- **Signals** — RSI/MACD momentum, volume anomaly (Pro)
+- **Security** — Honeypot detection, token audits
+- **Signals** — RSI/MACD momentum, volume anomaly
 - **Forex & Stocks** — ECB rates, Yahoo Finance historical
 - **DeFi** — Protocol TVL, yield comparison, stablecoins
 - **News** — Aggregated from CoinTelegraph, CryptoNews, Bitcoin Magazine

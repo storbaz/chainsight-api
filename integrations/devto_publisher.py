@@ -128,7 +128,7 @@ Whale tracking isn't just for hedge funds. Independent traders can use this data
 
 ## Try It Free
 
-The ChainSight API offers a free tier with 100 requests/day. No credit card needed.
+The ChainSight API offers a free tier with 500 requests/month. No credit card needed.
 
 🔗 [Try on RapidAPI](https://rapidapi.com/storbaz/api/chainsight)
 🔗 [GitHub](https://github.com/storbaz/chainsight-api)
@@ -223,7 +223,7 @@ async def check_token(address: str):
 curl "https://chainsight-api.onrender.com/v1/security/honeypot/0xdAC17F958D2ee523a2206206994597C13D831ec7"
 ```
 
-The security endpoints are available on the Pro plan. [Try free on RapidAPI](https://rapidapi.com/storbaz/api/chainsight).
+The security endpoints are available on every plan, including the free one. [Try free on RapidAPI](https://rapidapi.com/storbaz/api/chainsight).
 
 ---
 *Part of the [ChainSight API](https://github.com/storbaz/chainsight-api) — open source crypto intelligence.*"""

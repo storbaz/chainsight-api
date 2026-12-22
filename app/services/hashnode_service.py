@@ -302,8 +302,8 @@ curl "https://chainsight-api.onrender.com/v1/forex/rates?base=EUR&symbols=USD,GB
 | DeFi | Protocol TVL, yields, stablecoins | ✅ |
 | Forex & Stocks | ECB rates, Yahoo Finance historical | ✅ |
 | News | Aggregated from top crypto sources | ✅ |
-| Security | Honeypot detection, token audits | Pro |
-| Signals | RSI/MACD, volume anomaly, whale accumulation | Pro |
+| Security | Honeypot detection, token audits | ✅ |
+| Signals | RSI/MACD, volume anomaly, whale accumulation | ✅ |
 
 ## Quick Python Example
 
