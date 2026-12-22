@@ -173,84 +173,46 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 </head>
 <body>
 <h1>ChainSight Widgets</h1>
-<p class="sub">Embeddable crypto widgets for any website - Free & Premium</p>
+<p class="sub">Embeddable crypto widgets for any website - Free</p>
 
 <section>
-<h2>Free Widgets</h2>
-<p style="color:#888;font-size:12px;margin-bottom:12px">Free widgets include a "Powered by ChainSight" link. Remove it with a Pro API key.</p>
+<h2>Widgets</h2>
+<p style="color:#888;font-size:12px;margin-bottom:12px">All widgets are free and include a "Powered by ChainSight" link.</p>
 </section>
 
 <section>
-<h2>1. Card Widget (Free)</h2>
+<h2>1. Card Widget</h2>
 <div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="card" data-coins="5" data-theme="dark" data-accent="#00d4aa" data-label="ChainSight"&gt;&lt;/script&gt;</div>
 <div class="preview"><script src="/widget.js" data-type="card" data-coins="5" data-theme="dark" data-accent="#00d4aa" data-label="ChainSight"></script></div>
 </section>
 
 <section>
-<h2>2. Ticker Widget (Free)</h2>
+<h2>2. Ticker Widget</h2>
 <div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="ticker" data-coins="5" data-theme="dark" data-accent="#00d4aa" data-label="Crypto"&gt;&lt;/script&gt;</div>
 <div class="preview"><script src="/widget.js" data-type="ticker" data-coins="5" data-theme="dark" data-accent="#00d4aa" data-label="Crypto"></script></div>
 </section>
 
 <section>
-<h2>3. Portfolio Widget (Free)</h2>
+<h2>3. Portfolio Widget</h2>
 <div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="portfolio" data-theme="dark" data-accent="#00d4aa" data-label="My Portfolio"&gt;&lt;/script&gt;</div>
 <div class="preview"><script src="/widget.js" data-type="portfolio" data-theme="dark" data-accent="#00d4aa" data-label="My Portfolio"></script></div>
 </section>
 
 <section>
-<h2>4. Whale Alerts (Free)</h2>
+<h2>4. Whale Alerts</h2>
 <div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="whale-alerts" data-theme="dark" data-accent="#ff9f43"&gt;&lt;/script&gt;</div>
 <div class="preview"><script src="/widget.js" data-type="whale-alerts" data-theme="dark" data-accent="#ff9f43"></script></div>
-</section>
-
-<section style="margin-top:32px">
-<h2 style="color:#ff9f43">Premium Widgets (Pro)</h2>
-<p style="color:#888;font-size:12px;margin-bottom:12px">Premium widgets require a Pro API key via <code style="color:#00d4aa">data-api-key="cs_YOUR_KEY"</code>. No watermark, enhanced features.</p>
-</section>
-
-<section>
-<h2>5. Live Alerts (Pro)</h2>
-<div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="alerts-live" data-api-key="cs_YOUR_KEY" data-theme="dark" data-accent="#ff9f43"&gt;&lt;/script&gt;</div>
-<div class="preview"><div style="font-family:-apple-system,sans-serif;background:#0a0a1a;color:#fff;padding:20px;border-radius:12px;text-align:center;border:1px solid #2a2a4a"><div style="font-size:14px;font-weight:700;margin-bottom:8px">Premium Widget</div><div style="font-size:12px;color:#888">Requires Pro API key to preview</div></div></div>
-</section>
-
-<section>
-<h2>6. Whale Tracker (Pro)</h2>
-<div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="whale-tracker" data-api-key="cs_YOUR_KEY" data-theme="dark" data-accent="#00d4aa"&gt;&lt;/script&gt;</div>
-</section>
-
-<section>
-<h2>7. Advanced Portfolio (Pro)</h2>
-<div class="code-box">&lt;script src="https://chainsight-api.onrender.com/widget.js" data-type="portfolio-advanced" data-api-key="cs_YOUR_KEY" data-theme="dark" data-accent="#00d4aa" data-label="Pro Portfolio"&gt;&lt;/script&gt;</div>
 </section>
 
 <section>
 <h2>Attributes</h2>
 <div style="background:#1a1a3e;border-radius:8px;padding:16px;font-size:13px;line-height:1.8">
-<div><code style="color:#00d4aa">data-type</code> — card | ticker | portfolio | whale-alerts (Free) | alerts-live | whale-tracker | portfolio-advanced (Pro)</div>
-<div><code style="color:#ff9f43">data-api-key</code> — Your ChainSight Pro API key (removes watermark, unlocks premium widgets)</div>
+<div><code style="color:#00d4aa">data-type</code> — card | ticker | portfolio | whale-alerts</div>
 <div><code style="color:#00d4aa">data-theme</code> — dark | light</div>
 <div><code style="color:#00d4aa">data-accent</code> — hex color (e.g. #00d4aa, #ff9f43)</div>
 <div><code style="color:#00d4aa">data-label</code> — custom brand name</div>
 <div><code style="color:#00d4aa">data-coins</code> — number of coins to show (card/ticker)</div>
 <div><code style="color:#00d4aa">data-target</code> — DOM element ID to render into</div>
-</div>
-</section>
-
-<section>
-<h2>Pricing</h2>
-<div style="display:flex;gap:12px;flex-wrap:wrap">
-<div style="background:#1a1a3e;border-radius:8px;padding:16px;flex:1;min-width:200px;border:1px solid #2a2a4a">
-<div style="color:#00d4aa;font-weight:700;font-size:14px">Free</div>
-<div style="color:#888;font-size:12px;margin-top:4px">Card, Ticker, Portfolio, Whale Alerts</div>
-<div style="color:#fff;font-size:11px;margin-top:4px">Watermark included | 500 API calls/month</div>
-</div>
-<div style="background:#1a1a3e;border-radius:8px;padding:16px;flex:1;min-width:200px;border:1px solid #00d4aa">
-<div style="color:#00d4aa;font-weight:700;font-size:14px">Pro - $9/mo</div>
-<div style="color:#888;font-size:12px;margin-top:4px">All widgets + no watermark + premium widgets</div>
-<div style="color:#fff;font-size:11px;margin-top:4px">Honeypot check | Alpha signals | 10,000 API calls/month</div>
-</div>
 </div>
 </section>
 
@@ -280,11 +242,11 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   var border=theme==="light"?"#e0e0e0":"#2a2a4a";
 
   var isPro=apiKey&&apiKey.indexOf("cs_")===0;
-  var ftHtml=isPro?"":'<div style="text-align:center;padding:6px 0 0;font-size:9px;color:'+sub+';letter-spacing:.5px">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank" style="color:'+accent+';text-decoration:none">ChainSight</a> | Free Plan</div>';
+  var ftHtml=isPro?"":'<div style="text-align:center;padding:6px 0 0;font-size:9px;color:'+sub+';letter-spacing:.5px">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank" style="color:'+accent+';text-decoration:none">ChainSight</a></div>';
 
   var premiumOnly=['white-label','portfolio-advanced','alerts-live','whale-tracker'];
   if(premiumOnly.indexOf(type)!==-1&&!isPro){
-    host.innerHTML='<div style="font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:20px;border-radius:12px;border:1px solid '+border+';text-align:center;max-width:400px"><div style="font-size:14px;font-weight:700;margin-bottom:8px">Premium Widget</div><div style="font-size:12px;color:'+sub+';margin-bottom:12px">This widget requires a ChainSight Pro API key.</div><a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank" style="display:inline-block;padding:8px 20px;background:'+accent+';color:#000;border-radius:6px;font-size:12px;font-weight:700;text-decoration:none">Get Pro API Key</a></div>';
+    host.innerHTML='<div style="font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:20px;border-radius:12px;border:1px solid '+border+';text-align:center;max-width:400px"><div style="font-size:14px;font-weight:700;margin-bottom:8px">Widget not available</div><div style="font-size:12px;color:'+sub+';margin-bottom:12px">Available types: card, ticker, portfolio, whale-alerts.</div></div>';
     return;
   }
 
