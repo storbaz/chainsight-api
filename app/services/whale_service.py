@@ -4,7 +4,7 @@ import logging
 import httpx
 from cachetools import TTLCache
 from app.config import settings
-from app.services.chains import CHAINS, WHALE_ADDRESSES
+from app.services.chains import BITCOIN_QUIET_WALLETS, CHAINS, WHALE_ADDRESSES
 
 logger = logging.getLogger(__name__)
 
@@ -15,8 +15,6 @@ http_client = httpx.AsyncClient(timeout=15)
 MAX_TX_AGE = 7 * 24 * 3600
 # Free plans allow 3 requests/s on Etherscan and 2 on Routescan.
 EXPLORER_INTERVAL = 0.55
-# Same API on both. Blockstream does not answer from Render, so it is only the backup.
-BITCOIN_APIS = ["https://mempool.space/api", "https://blockstream.info/api"]
 
 
 class WhaleService:
@@ -60,12 +58,15 @@ class WhaleService:
             if key in cache:
                 return cache[key]
             fetch = self._fetch_bitcoin_txs() if chain == "bitcoin" else self._fetch_evm_whales(chain, chain_conf)
-            # A transfer between two tracked wallets is reported by both.
-            txs = list({t["hash"]: t for t in await fetch}.values())
+            # Busy wallets only return their last minutes, so earlier transfers are kept.
+            # Keyed by hash because a transfer between two tracked wallets is reported by both.
+            oldest = time.time() - MAX_TX_AGE
+            known = [t for t in stale_cache.get(key, []) if int(t["timestamp"] or 0) >= oldest]
+            txs = list({t["hash"]: t for t in known + await fetch}.values())
             if txs:
                 stale_cache[key] = txs
-            cache[key] = txs or stale_cache.get(key, [])
-            return cache[key]
+            cache[key] = txs
+            return txs
 
     async def _fetch_evm_whales(self, chain: str, chain_conf: dict, min_value: float = 1) -> list[dict]:
         addresses = WHALE_ADDRESSES.get(chain, [])
@@ -249,56 +250,52 @@ class WhaleService:
         return results
 
     async def _fetch_bitcoin_txs(self) -> list[dict]:
-        limiter = asyncio.Semaphore(3)
-
-        async def _fetch(wallet: dict) -> list[dict]:
-            addr = wallet["address"]
+        # Few requests on purpose: Render's shared IP is quickly rate limited, and
+        # mempool.space and Blockstream do not serve it at all.
+        wallets = WHALE_ADDRESSES["bitcoin"]
+        results = []
+        for group in (wallets[:BITCOIN_QUIET_WALLETS], wallets[BITCOIN_QUIET_WALLETS:]):
             try:
-                async with limiter:
-                    txs = await self._bitcoin_get(f"/address/{addr}/txs/chain")
-                return [self._bitcoin_transfer(tx, wallet) for tx in txs]
-            except Exception as e:
-                logger.warning(f"[Whales] bitcoin addr={addr[:12]}... error: {e}")
-                return []
-
-        results = await asyncio.gather(*[_fetch(w) for w in WHALE_ADDRESSES["bitcoin"]])
-        return [t for r in results for t in r]
-
-    @staticmethod
-    async def _bitcoin_get(path: str) -> list[dict]:
-        for api in BITCOIN_APIS:
-            try:
-                resp = await http_client.get(api + path)
+                resp = await http_client.get(
+                    "https://blockchain.info/multiaddr",
+                    params={"active": "|".join(w["address"] for w in group), "n": 100},
+                )
                 resp.raise_for_status()
-                return resp.json()
-            except (httpx.HTTPError, ValueError) as e:
-                logger.warning(f"[Whales] {api} failed: {e!r}")
-        raise RuntimeError("no Bitcoin source available")
+                transfers = [self._bitcoin_transfer(tx, group) for tx in resp.json()["txs"] if tx.get("block_height")]
+                results.extend(t for t in transfers if t["value"] >= 1)
+            except (httpx.HTTPError, ValueError, KeyError) as e:
+                logger.warning(f"[Whales] bitcoin error: {e!r}"[:200])
+        return results
 
     @staticmethod
-    def _bitcoin_transfer(tx: dict, wallet: dict) -> dict:
-        addr = wallet["address"]
-        inputs = [i.get("prevout") or {} for i in tx.get("vin", [])]
-        outputs = tx.get("vout", [])
+    def _bitcoin_transfer(tx: dict, wallets: list[dict]) -> dict:
+        inputs = [i.get("prev_out") or {} for i in tx.get("inputs", [])]
+        outputs = tx.get("out", [])
+
         # Net change of the wallet: the outputs alone would also count the change it gets back.
-        net = sum(o["value"] for o in outputs if o.get("scriptpubkey_address") == addr) - sum(
-            i["value"] for i in inputs if i.get("scriptpubkey_address") == addr
-        )
-        others = [o for o in (outputs if net < 0 else inputs) if o.get("scriptpubkey_address") not in (None, addr)]
-        other = max(others, key=lambda o: o["value"], default={}).get("scriptpubkey_address", "")
+        def net_change(addr: str) -> int:
+            return sum(o["value"] for o in outputs if o.get("addr") == addr) - sum(
+                i["value"] for i in inputs if i.get("addr") == addr
+            )
+
+        wallet = max(wallets, key=lambda w: abs(net_change(w["address"])))
+        addr = wallet["address"]
+        net = net_change(addr)
+        others = [o for o in (outputs if net < 0 else inputs) if o.get("addr") not in (None, addr)]
+        other = max(others, key=lambda o: o["value"], default={}).get("addr", "")
         return {
             "chain": "bitcoin",
             "label": wallet["label"],
-            "hash": tx["txid"],
+            "hash": tx["hash"],
             "from_address": addr if net < 0 else other,
             "to_address": other if net < 0 else addr,
             "value": round(abs(net) / 1e8, 6),
             "token_symbol": "BTC",
             "gas_used": tx.get("fee", 0),
             "gas_price": 0,
-            "block_number": tx["status"].get("block_height", 0),
-            "timestamp": str(tx["status"].get("block_time", "")),
-            "explorer_url": f"https://blockstream.info/tx/{tx['txid']}",
+            "block_number": tx["block_height"],
+            "timestamp": str(tx["time"]),
+            "explorer_url": f"https://blockstream.info/tx/{tx['hash']}",
         }
 
     async def _get_solana_whales(self, limit: int, key: str) -> list[dict]:
@@ -360,26 +357,27 @@ class WhaleService:
         if not chain_conf:
             return {"error": f"Chain '{chain}' not supported"}
 
-        if chain == "bitcoin":
-            try:
-                resp = await http_client.get("https://mempool.space/api/v1/fees/recommended", timeout=10)
-                resp.raise_for_status()
-                fees = resp.json()
-                return {
-                    "chain": "bitcoin",
-                    "chain_name": "Bitcoin",
-                    "symbol": "BTC",
-                    "low": fees["economyFee"],
-                    "average": fees["hourFee"],
-                    "fast": fees["fastestFee"],
-                    "unit": "sat/vB",
-                }
-            except Exception:
-                return {"error": "Failed to get Bitcoin fee estimates"}
-
         key = f"gas_{chain}"
         if key in cache:
             return cache[key]
+
+        if chain == "bitcoin":
+            try:
+                resp = await http_client.get("https://api.blockcypher.com/v1/btc/main", timeout=10)
+                resp.raise_for_status()
+                fees = resp.json()
+                cache[key] = {
+                    "chain": "bitcoin",
+                    "chain_name": "Bitcoin",
+                    "symbol": "BTC",
+                    "low": round(fees["low_fee_per_kb"] / 1000, 1),
+                    "average": round(fees["medium_fee_per_kb"] / 1000, 1),
+                    "fast": round(fees["high_fee_per_kb"] / 1000, 1),
+                    "unit": "sat/vB",
+                }
+                return cache[key]
+            except Exception:
+                return {"error": "Failed to get Bitcoin fee estimates"}
 
         rpc = chain_conf["rpc"]
 

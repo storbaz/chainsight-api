@@ -1,7 +1,6 @@
 import re
 import time
 
-import httpx
 import pytest
 
 from app.services import whale_service as whales_module
@@ -44,11 +43,11 @@ def evm_tx(hash_, ether, age=60, **extra):
 
 
 def out(address, btc):
-    return {"scriptpubkey_address": address, "value": int(btc * 1e8)}
+    return {"addr": address, "value": int(btc * 1e8)}
 
 
 def btc_tx(vin, vout):
-    return {"txid": "t", "vin": [{"prevout": i} for i in vin], "vout": vout, "status": {"block_time": 1}, "fee": 5}
+    return {"hash": "t", "inputs": [{"prev_out": i} for i in vin], "out": vout, "time": 1, "block_height": 1}
 
 
 @pytest.mark.anyio
@@ -84,26 +83,15 @@ async def test_failed_refresh_keeps_the_last_known_data(monkeypatch):
         return []
 
     monkeypatch.setattr(service, "_fetch_bitcoin_txs", nothing)
-    whales_module.stale_cache["whales_bitcoin"] = [{"hash": "x"}]
-    assert await service._refresh_txs("bitcoin", {}) == [{"hash": "x"}]
-
-
-@pytest.mark.anyio
-async def test_bitcoin_falls_back_to_the_second_source(monkeypatch):
-    class FakeClient:
-        async def get(self, url):
-            if "mempool" in url:
-                raise httpx.ConnectError("down")
-            return httpx.Response(200, json=["tx"], request=httpx.Request("GET", url))
-
-    monkeypatch.setattr(whales_module, "http_client", FakeClient())
-    assert await WhaleService._bitcoin_get("/x") == ["tx"]
+    recent = {"hash": "x", "timestamp": str(int(time.time()))}
+    whales_module.stale_cache["whales_bitcoin"] = [recent, {"hash": "old", "timestamp": "1"}]
+    assert await service._refresh_txs("bitcoin", {}) == [recent]
 
 
 def test_bitcoin_amount_excludes_the_change():
-    sent = WhaleService._bitcoin_transfer(btc_tx([out("wallet", 100)], [out("client", 2), out("wallet", 98)]), WALLET)
+    sent = WhaleService._bitcoin_transfer(btc_tx([out("wallet", 100)], [out("client", 2), out("wallet", 98)]), [WALLET, {"address": "idle", "label": "OKX"}])
     assert (sent["value"], sent["from_address"], sent["to_address"]) == (2, "wallet", "client")
-    received = WhaleService._bitcoin_transfer(btc_tx([out("client", 9)], [out("wallet", 3), out("client", 6)]), WALLET)
+    received = WhaleService._bitcoin_transfer(btc_tx([out("client", 9)], [out("wallet", 3), out("client", 6)]), [WALLET, {"address": "idle", "label": "OKX"}])
     assert (received["value"], received["from_address"], received["to_address"]) == (3, "client", "wallet")
 
 
