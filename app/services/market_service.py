@@ -9,6 +9,27 @@ stale_cache: dict = {}
 http_client = httpx.AsyncClient(timeout=15)
 
 
+# CoinGecko IDs whose CoinPaprika ID cannot be derived from the coin name.
+PAPRIKA_ALIASES = {"ripple": "xrp-xrp", "avalanche-2": "avax-avalanche"}
+
+
+def _find_paprika(coins: list[dict], requested: str) -> dict | None:
+    """Find a CoinGecko ID or symbol in CoinPaprika tickers, whose IDs look like 'btc-bitcoin'."""
+    wanted = requested.lower()
+    alias = PAPRIKA_ALIASES.get(wanted, wanted)
+    for c in coins:
+        if c.get("id", "").lower() == alias:
+            return c
+    compact = wanted.replace("-", "")
+    for c in coins:
+        if c.get("id", "").lower().partition("-")[2].replace("-", "") == compact:
+            return c
+    for c in coins:
+        if c.get("symbol", "").lower() == wanted:
+            return c
+    return None
+
+
 class MarketService:
 
     async def _fetch_with_retry(self, url: str, params: dict, retries: int = 3) -> dict:
@@ -174,6 +195,34 @@ class MarketService:
         except Exception:
             return stale_cache.get(key, [])
 
+    async def _fetch_paprika_coins(self, ids: list[str], currency: str) -> list[dict]:
+        """CoinPaprika data for the requested coins, in request order and with the requested IDs."""
+        cur = currency.upper()
+        resp = await http_client.get(
+            "https://api.coinpaprika.com/v1/tickers",
+            params={"limit": 200, "quotes": cur},
+        )
+        resp.raise_for_status()
+        tickers = resp.json()
+        result = []
+        for coin_id in ids:
+            c = _find_paprika(tickers, coin_id)
+            if not c:
+                continue
+            quote = c.get("quotes", {}).get(cur, {})
+            result.append({
+                "id": coin_id,
+                "name": c.get("name"),
+                "symbol": c.get("symbol"),
+                "current_price": quote.get("price", 0),
+                "market_cap": quote.get("market_cap", 0),
+                "market_cap_rank": c.get("rank"),
+                "total_volume": quote.get("volume_24h", 0),
+                "price_change_percentage_24h": quote.get("percent_change_24h", 0),
+                "price_change_percentage_7d": quote.get("percent_change_7d", 0),
+            })
+        return result
+
     async def get_coins_bulk(self, ids: list[str], currency: str = "usd") -> list[dict]:
         key = f"bulk_{','.join(sorted(ids))}_{currency}"
         if key in cache:
@@ -199,28 +248,7 @@ class MarketService:
             pass
         # Fallback: CoinPaprika
         try:
-            resp = await http_client.get(
-                "https://api.coinpaprika.com/v1/tickers",
-                params={"limit": 200},
-            )
-            resp.raise_for_status()
-            paprika = resp.json()
-            id_set = {i.lower() for i in ids}
-            data = [
-                {
-                    "id": c.get("id"),
-                    "name": c.get("name"),
-                    "symbol": c.get("symbol"),
-                    "current_price": c.get("quotes", {}).get("USD", {}).get("price", 0),
-                    "market_cap": c.get("quotes", {}).get("USD", {}).get("market_cap", 0),
-                    "market_cap_rank": c.get("rank"),
-                    "total_volume": c.get("quotes", {}).get("USD", {}).get("volume_24h", 0),
-                    "price_change_percentage_24h": c.get("quotes", {}).get("USD", {}).get("percent_change_24h", 0),
-                    "price_change_percentage_7d": c.get("quotes", {}).get("USD", {}).get("percent_change_7d", 0),
-                }
-                for c in paprika
-                if c.get("id", "").lower() in id_set or c.get("symbol", "").lower() in id_set
-            ]
+            data = await self._fetch_paprika_coins(ids, currency)
             if data:
                 cache[key] = data
                 stale_cache[key] = data
@@ -248,36 +276,13 @@ class MarketService:
         # Fallback: CoinPaprika
         if len(data) < 2:
             try:
-                resp = await http_client.get(
-                    "https://api.coinpaprika.com/v1/tickers",
-                    params={"limit": 200},
-                )
-                resp.raise_for_status()
-                paprika = resp.json()
-                data = [
-                    c for c in paprika
-                    if c.get("id", "").lower() in [coin1.lower(), coin2.lower()]
-                    or c.get("symbol", "").lower() in [coin1.lower(), coin2.lower()]
-                ][:2]
-                if len(data) < 2:
-                    return {"error": "One or both coins not found. Use IDs like 'bitcoin', 'ethereum'"}
-                data = [
-                    {
-                        "id": c.get("id"),
-                        "name": c.get("name"),
-                        "symbol": c.get("symbol"),
-                        "current_price": c.get("quotes", {}).get("USD", {}).get("price", 0),
-                        "market_cap": c.get("quotes", {}).get("USD", {}).get("market_cap", 0),
-                        "market_cap_rank": c.get("rank"),
-                        "total_volume": c.get("quotes", {}).get("USD", {}).get("volume_24h", 0),
-                        "price_change_percentage_24h": c.get("quotes", {}).get("USD", {}).get("percent_change_24h", 0),
-                        "price_change_percentage_7d": c.get("quotes", {}).get("USD", {}).get("percent_change_7d", 0),
-                    }
-                    for c in data
-                ]
+                data = await self._fetch_paprika_coins([coin1, coin2], currency)
             except Exception:
                 return {"error": "Failed to compare coins. Try again later."}
-        c1, c2 = data[0], data[1]
+            if len(data) < 2:
+                return {"error": "One or both coins not found. Use IDs like 'bitcoin', 'ethereum'"}
+        # CoinGecko sorts by market cap, not by the order requested.
+        c1, c2 = sorted(data[:2], key=lambda c: c.get("id", "").lower() != coin1.lower())
         result = {
             "coin1": {
                 "id": c1.get("id"),
