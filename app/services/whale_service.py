@@ -15,6 +15,8 @@ http_client = httpx.AsyncClient(timeout=15)
 MAX_TX_AGE = 7 * 24 * 3600
 # Free plans allow 3 requests/s on Etherscan and 2 on Routescan.
 EXPLORER_INTERVAL = 0.55
+# Same API on both. Blockstream does not answer from Render, so it is only the backup.
+BITCOIN_APIS = ["https://mempool.space/api", "https://blockstream.info/api"]
 
 
 class WhaleService:
@@ -253,15 +255,25 @@ class WhaleService:
             addr = wallet["address"]
             try:
                 async with limiter:
-                    resp = await http_client.get(f"https://blockstream.info/api/address/{addr}/txs/chain")
-                resp.raise_for_status()
-                return [self._bitcoin_transfer(tx, wallet) for tx in resp.json()]
+                    txs = await self._bitcoin_get(f"/address/{addr}/txs/chain")
+                return [self._bitcoin_transfer(tx, wallet) for tx in txs]
             except Exception as e:
                 logger.warning(f"[Whales] bitcoin addr={addr[:12]}... error: {e}")
                 return []
 
         results = await asyncio.gather(*[_fetch(w) for w in WHALE_ADDRESSES["bitcoin"]])
         return [t for r in results for t in r]
+
+    @staticmethod
+    async def _bitcoin_get(path: str) -> list[dict]:
+        for api in BITCOIN_APIS:
+            try:
+                resp = await http_client.get(api + path)
+                resp.raise_for_status()
+                return resp.json()
+            except (httpx.HTTPError, ValueError) as e:
+                logger.warning(f"[Whales] {api} failed: {e!r}")
+        raise RuntimeError("no Bitcoin source available")
 
     @staticmethod
     def _bitcoin_transfer(tx: dict, wallet: dict) -> dict:
@@ -350,16 +362,16 @@ class WhaleService:
 
         if chain == "bitcoin":
             try:
-                resp = await http_client.get("https://blockstream.info/api/fee-estimates", timeout=10)
+                resp = await http_client.get("https://mempool.space/api/v1/fees/recommended", timeout=10)
                 resp.raise_for_status()
                 fees = resp.json()
                 return {
                     "chain": "bitcoin",
                     "chain_name": "Bitcoin",
                     "symbol": "BTC",
-                    "low": fees.get("144", 1),
-                    "average": fees.get("6", 5),
-                    "fast": fees.get("1", 20),
+                    "low": fees["economyFee"],
+                    "average": fees["hourFee"],
+                    "fast": fees["fastestFee"],
                     "unit": "sat/vB",
                 }
             except Exception:

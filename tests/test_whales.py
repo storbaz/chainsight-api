@@ -1,6 +1,7 @@
 import re
 import time
 
+import httpx
 import pytest
 
 from app.services import whale_service as whales_module
@@ -85,6 +86,18 @@ async def test_failed_refresh_keeps_the_last_known_data(monkeypatch):
     monkeypatch.setattr(service, "_fetch_bitcoin_txs", nothing)
     whales_module.stale_cache["whales_bitcoin"] = [{"hash": "x"}]
     assert await service._refresh_txs("bitcoin", {}) == [{"hash": "x"}]
+
+
+@pytest.mark.anyio
+async def test_bitcoin_falls_back_to_the_second_source(monkeypatch):
+    class FakeClient:
+        async def get(self, url):
+            if "mempool" in url:
+                raise httpx.ConnectError("down")
+            return httpx.Response(200, json=["tx"], request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(whales_module, "http_client", FakeClient())
+    assert await WhaleService._bitcoin_get("/x") == ["tx"]
 
 
 def test_bitcoin_amount_excludes_the_change():
