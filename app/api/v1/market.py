@@ -22,6 +22,8 @@ async def get_coin_detail(
 ):
     """Get detailed data for a single coin (price, market cap, volume, description, links)."""
     result = await market_service.get_coin_detail(coin_id=coin_id, currency=currency)
+    if result.get("error") == "unavailable":
+        raise HTTPException(status_code=503, detail="Market data is temporarily unavailable")
     if "error" in result:
         raise HTTPException(status_code=404, detail="Coin not found")
     return result

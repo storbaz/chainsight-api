@@ -79,27 +79,7 @@ class AlphaService:
                     break
 
             if not all_coins:
-                try:
-                    resp = await http_client.get(
-                        "https://api.coinpaprika.com/v1/tickers",
-                        params={"limit": 200},
-                    )
-                    resp.raise_for_status()
-                    paprika = resp.json()
-                    all_coins = [
-                        {
-                            "id": c.get("id"),
-                            "symbol": c.get("symbol"),
-                            "name": c.get("name"),
-                            "current_price": c.get("quotes", {}).get("USD", {}).get("price", 0),
-                            "total_volume": c.get("quotes", {}).get("USD", {}).get("volume_24h", 0),
-                            "market_cap": c.get("quotes", {}).get("USD", {}).get("market_cap", 0),
-                            "price_change_percentage_24h": c.get("quotes", {}).get("USD", {}).get("percent_change_24h", 0),
-                        }
-                        for c in paprika
-                    ]
-                except Exception:
-                    pass
+                all_coins = await market_service.get_top_coins(limit=200)
 
             anomalies = []
             for coin in all_coins:
