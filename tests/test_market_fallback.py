@@ -92,3 +92,24 @@ async def test_rate_limited_coingecko_is_left_alone_for_a_while(monkeypatch):
         with pytest.raises(Exception):
             await svc._fetch_with_retry("https://coingecko.example", {})
     assert len(calls) == 1
+
+
+@pytest.mark.anyio
+async def test_search_and_trending_survive_the_cooldown(monkeypatch):
+    market_module.cache.clear()
+
+    class FakeClient:
+        async def get(self, url, params):
+            if url == "https://api.coinpaprika.com/v1/search/":
+                body = {"currencies": [{"id": "sol-solana", "name": "Solana", "symbol": "SOL", "rank": 7}]}
+            else:
+                body = {"coins": [{"item": {"id": "zcash"}}]}
+            return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(market_module, "http_client", FakeClient())
+    svc = MarketService()
+    svc._coingecko_blocked_until = float("inf")
+    assert (await svc.search_coins("solana"))[0]["id"] == "sol-solana"
+    assert (await svc.get_trending())["trending"][0]["id"] == "zcash"
+    market_module.cache.clear()
+    market_module.stale_cache.clear()

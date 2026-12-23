@@ -42,9 +42,11 @@ class MarketService:
     def __init__(self):
         self._coingecko_blocked_until = 0.0
 
-    async def _fetch_with_retry(self, url: str, params: dict, retries: int = 3) -> dict:
+    async def _fetch_with_retry(
+        self, url: str, params: dict, retries: int = 3, has_backup: bool = True
+    ) -> dict:
         for attempt in range(retries):
-            if time.monotonic() < self._coingecko_blocked_until:
+            if has_backup and time.monotonic() < self._coingecko_blocked_until:
                 raise RuntimeError("CoinGecko is rate limiting us")
             try:
                 resp = await http_client.get(url, params=params)
@@ -55,7 +57,8 @@ class MarketService:
                 if status in (403, 429):
                     logger.warning(f"CoinGecko answered {status}, using backups for {COINGECKO_COOLDOWN}s")
                     self._coingecko_blocked_until = time.monotonic() + COINGECKO_COOLDOWN
-                if status < 500 or attempt == retries - 1:
+                retry = status >= 500 or (status == 429 and not has_backup)
+                if not retry or attempt == retries - 1:
                     raise
             except (httpx.HTTPError, ValueError):
                 if attempt == retries - 1:
@@ -233,6 +236,27 @@ class MarketService:
             stale_cache[key] = result
             return result
         except Exception:
+            pass
+        # Fallback: CoinPaprika
+        try:
+            resp = await http_client.get(
+                "https://api.coinpaprika.com/v1/search/",
+                params={"q": query, "c": "currencies", "limit": 10},
+            )
+            resp.raise_for_status()
+            result = [
+                {
+                    "id": c.get("id"),
+                    "name": c.get("name"),
+                    "symbol": c.get("symbol"),
+                    "market_cap_rank": c.get("rank") or None,
+                }
+                for c in resp.json().get("currencies", [])
+            ]
+            cache[key] = result
+            stale_cache[key] = result
+            return result
+        except Exception:
             return stale_cache.get(key, [])
 
     async def _fetch_paprika_tickers(self, currency: str) -> list[dict]:
@@ -397,7 +421,7 @@ class MarketService:
             return cache[key]
         try:
             data = await self._fetch_with_retry(
-                f"{settings.COINGECKO_BASE_URL}/search/trending", {}
+                f"{settings.COINGECKO_BASE_URL}/search/trending", {}, has_backup=False
             )
             coins = data.get("coins", [])
             result = {
