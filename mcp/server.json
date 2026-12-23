@@ -1,0 +1,16 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.storbaz/chainsight",
+  "title": "ChainSight",
+  "description": "Crypto prices, DeFi yields, whale transfers, gas and market sentiment. Read-only, no API key.",
+  "version": "1.0.0",
+  "websiteUrl": "https://storbaz.github.io/chainsight-landing/",
+  "repository": {
+    "url": "https://github.com/storbaz/chainsight-api",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "remotes": [
+    { "type": "streamable-http", "url": "https://chainsight-mcp.onrender.com/mcp" }
+  ]
+}
