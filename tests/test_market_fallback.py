@@ -116,38 +116,23 @@ async def test_search_and_trending_survive_the_cooldown(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_coinlore_covers_everything_when_the_others_are_rate_limited(monkeypatch):
+async def test_no_data_when_every_source_is_rate_limited(monkeypatch):
     market_module.cache.clear()
     market_module.stale_cache.clear()
-    btc = {
-        "id": "90", "symbol": "BTC", "name": "Bitcoin", "nameid": "bitcoin", "rank": 1,
-        "price_usd": "100.5", "market_cap_usd": "2010", "volume_24h_usd": "7",
-        "percent_change_24h": "1.5", "percent_change_7d": "-2", "total_supply": "20", "max_supply": "",
-    }
-    doge = {**btc, "id": "2", "symbol": "DOGE", "name": "Dogecoin", "nameid": "dogecoin", "rank": 3791, "market_cap_usd": "9"}
-    stats = {
-        "coins_count": 9, "total_mcap": "2010", "total_volume": "7",
-        "btc_d": "54.4", "eth_d": "10.7", "mcap_change": "4.7",
-    }
+    hosts = set()
 
     class FakeClient:
         async def get(self, url, params=None):
-            request = httpx.Request("GET", url)
-            if "coinlore" not in url:
-                return httpx.Response(429, request=request)
-            if "global" in url:
-                return httpx.Response(200, json={"data": stats}, request=request)
-            return httpx.Response(200, json={"data": [btc] if params.get("start") == 0 else [doge] if params.get("id") == 2 else []}, request=request)
+            hosts.add(httpx.URL(url).host)
+            return httpx.Response(429, request=httpx.Request("GET", url))
 
     monkeypatch.setattr(market_module, "http_client", FakeClient())
     svc = MarketService()
-    assert (await svc.get_top_coins(5))[0]["current_price"] == 100.5
-    assert (await svc.get_coins_bulk(["bitcoin"]))[0]["market_cap"] == 2010
-    detail = await svc.get_coin_detail("bitcoin")
-    assert (detail["current_price"], detail["circulating_supply"]) == (100.5, 20)
-    assert (await svc.get_coins_bulk(["dogecoin"]))[0]["market_cap_rank"] == 2
-    assert (await svc.search_coins("bitc"))[0]["symbol"] == "BTC"
-    assert (await svc.get_global_data())["total_market_cap"] == {"usd": 2010}
-    assert (await svc.get_coin_detail("nope"))["error"] == "not_found"
+    assert await svc.get_top_coins(5) == []
+    assert await svc.get_coins_bulk(["bitcoin"]) == []
+    assert await svc.search_coins("bitc") == []
+    assert await svc.get_global_data() == {}
+    assert (await svc.get_coin_detail("bitcoin"))["error"] == "unavailable"
+    assert hosts == {"api.coingecko.com", "api.coinpaprika.com"}
     market_module.cache.clear()
     market_module.stale_cache.clear()

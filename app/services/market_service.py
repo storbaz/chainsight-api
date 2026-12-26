@@ -15,9 +15,6 @@ logger = logging.getLogger(__name__)
 # while is much faster than retrying on every request.
 COINGECKO_COOLDOWN = 60
 
-# No key and no monthly quota, unlike CoinPaprika, whose quota is counted per IP.
-COINLORE_URL = "https://api.coinlore.net/api/v2"
-
 
 # CoinGecko IDs whose CoinPaprika ID cannot be derived from the coin name.
 PAPRIKA_ALIASES = {"ripple": "xrp-xrp", "avalanche-2": "avax-avalanche"}
@@ -38,10 +35,6 @@ def _find_ticker(coins: list[dict], requested: str) -> dict | None:
         if c.get("symbol", "").lower() == wanted:
             return c
     return None
-
-
-def _number(value) -> float | None:
-    return float(value) if value not in (None, "") else None
 
 
 class MarketService:
@@ -162,7 +155,7 @@ class MarketService:
             return result
         except Exception:
             pass
-        # Fallback: CoinPaprika or CoinLore
+        # Fallback: CoinPaprika
         try:
             result = await self._fetch_backup_detail(coin_id, currency)
             if result:
@@ -194,15 +187,14 @@ class MarketService:
             return result
         except Exception:
             pass
-        # Fallback: CoinPaprika, then CoinLore, only in USD
-        for fetch in (self._fetch_paprika_global, self._fetch_coinlore_global):
-            try:
-                result = await fetch()
-                cache[key] = result
-                stale_cache[key] = result
-                return result
-            except Exception as e:
-                logger.warning(f"{fetch.__name__} failed: {e!r}")
+        # Fallback: CoinPaprika, only in USD
+        try:
+            result = await self._fetch_paprika_global()
+            cache[key] = result
+            stale_cache[key] = result
+            return result
+        except Exception as e:
+            logger.warning(f"CoinPaprika global failed: {e!r}")
         return stale_cache.get(key, {})
 
     async def _fetch_paprika_global(self) -> dict:
@@ -216,19 +208,6 @@ class MarketService:
             "active_cryptocurrencies": d["cryptocurrencies_number"],
             "markets": None,
             "market_cap_change_percentage_24h_usd": d["market_cap_change_24h"],
-        }
-
-    async def _fetch_coinlore_global(self) -> dict:
-        resp = await http_client.get(f"{COINLORE_URL}/global/")
-        resp.raise_for_status()
-        d = resp.json()["data"]
-        return {
-            "total_market_cap": {"usd": _number(d["total_mcap"])},
-            "total_volume": {"usd": _number(d["total_volume"])},
-            "market_cap_percentage": {"btc": _number(d["btc_d"]), "eth": _number(d["eth_d"])},
-            "active_cryptocurrencies": d["coins_count"],
-            "markets": None,
-            "market_cap_change_percentage_24h_usd": _number(d["mcap_change"]),
         }
 
     async def search_coins(self, query: str) -> list[dict]:
@@ -254,7 +233,7 @@ class MarketService:
             return result
         except Exception:
             pass
-        # Fallback: CoinPaprika or CoinLore
+        # Fallback: CoinPaprika
         try:
             resp = await http_client.get(
                 "https://api.coinpaprika.com/v1/search/",
@@ -301,45 +280,10 @@ class MarketService:
             resp.raise_for_status()
             tickers = resp.json()
         except Exception as e:
-            logger.warning(f"CoinPaprika tickers failed, using CoinLore: {e!r}")
-            tickers = await self._fetch_coinlore_tickers(cur)
+            logger.warning(f"CoinPaprika tickers failed: {e!r}")
+            raise
         cache[key] = tickers
         return tickers
-
-    async def _fetch_coinlore_tickers(self, cur: str) -> list[dict]:
-        coins = []
-        for start, limit in ((0, 100), (100, 100), (200, 50)):
-            resp = await http_client.get(
-                f"{COINLORE_URL}/tickers/", params={"start": start, "limit": limit, "currency": cur}
-            )
-            resp.raise_for_status()
-            coins += resp.json()["data"]
-        # CoinLore ranks Dogecoin thousands of places too low, so it has to be asked for.
-        resp = await http_client.get(f"{COINLORE_URL}/ticker/", params={"id": 2, "currency": cur})
-        resp.raise_for_status()
-        coins += resp.json()["data"]
-        coins = {c["id"]: c for c in coins}.values()
-        coins = sorted(coins, key=lambda c: _number(c.get("market_cap_usd")) or 0, reverse=True)
-        return [
-            {
-                "id": f"{c['symbol']}-{c['nameid']}".lower(),
-                "symbol": c["symbol"],
-                "name": c["name"],
-                "rank": rank,
-                "total_supply": _number(c.get("total_supply")),
-                "max_supply": _number(c.get("max_supply")),
-                "quotes": {
-                    cur: {
-                        "price": _number(c.get("price", c["price_usd"])),
-                        "market_cap": _number(c.get("market_cap", c.get("market_cap_usd"))),
-                        "volume_24h": _number(c.get("volume_24h", c.get("volume_24h_usd"))),
-                        "percent_change_24h": _number(c.get("percent_change_24h")),
-                        "percent_change_7d": _number(c.get("percent_change_7d")),
-                    }
-                },
-            }
-            for rank, c in enumerate(coins, start=1)
-        ]
 
     async def _fetch_backup_detail(self, coin_id: str, currency: str) -> dict | None:
         c = _find_ticker(await self._fetch_backup_tickers(currency), coin_id)
@@ -415,7 +359,7 @@ class MarketService:
                 return data
         except Exception:
             pass
-        # Fallback: CoinPaprika or CoinLore
+        # Fallback: CoinPaprika
         try:
             data = await self._fetch_backup_coins(ids, currency)
             if data:
@@ -442,7 +386,7 @@ class MarketService:
             )
         except Exception:
             data = []
-        # Fallback: CoinPaprika or CoinLore
+        # Fallback: CoinPaprika
         if len(data) < 2:
             try:
                 data = await self._fetch_backup_coins([coin1, coin2], currency)
