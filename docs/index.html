@@ -183,7 +183,7 @@
         <div class="card">
             <div class="icon">📊</div>
             <h3>Market Data</h3>
-            <p>Real-time prices for 15,000+ coins. Market cap, volume, rankings, and 7d price changes.</p>
+            <p>Real-time prices for 15,000+ coins. Market cap, volume, rankings, and 7d price changes. Market data provided by <a href="https://www.coinlore.com" target="_blank" rel="noopener" style="color:#00d4aa">CoinLore</a>.</p>
         </div>
         <div class="card">
             <div class="icon">🐋</div>
@@ -278,7 +278,9 @@ GET /v1/market/top?limit=10
     <span class="string">"name"</span>: <span class="string">"Bitcoin"</span>,
     <span class="string">"current_price"</span>: 104852,
     <span class="string">"market_cap_rank"</span>: 1,
-    <span class="string">"price_change_percentage_24h"</span>: 2.34
+    <span class="string">"price_change_percentage_24h"</span>: 2.34,
+    <span class="string">"source"</span>: <span class="string">"CoinLore"</span>,
+    <span class="string">"source_url"</span>: <span class="string">"https://www.coinlore.com"</span>
   }
 ]
     </div>
@@ -473,7 +475,7 @@ GET /v1/market/top?limit=10
 </section>
 
 <footer>
-    <p>ChainSight API &copy; 2026 | Data from CoinGecko, CoinPaprika, DeFiLlama, Etherscan, GoPlus Security, Alternative.me</p>
+    <p>ChainSight API &copy; 2026 | Market data provided by <a href="https://www.coinlore.com" target="_blank" rel="noopener" style="color:#00d4aa">CoinLore</a>. Other data from CoinGecko (trending), DeFiLlama, Etherscan, GoPlus Security, Alternative.me</p>
 </footer>
 
 </body>

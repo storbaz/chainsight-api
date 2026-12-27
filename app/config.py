@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
 
+    COINLORE_BASE_URL: str = "https://api.coinlore.net/api/v2"
+    # Only for the trending list, which CoinLore does not have.
     COINGECKO_BASE_URL: str = "https://api.coingecko.com/api/v3"
     DEFILLAMA_BASE_URL: str = "https://api.llama.fi"
     DEFILLAMA_YIELDS_URL: str = "https://yields.llama.fi"

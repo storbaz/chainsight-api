@@ -77,7 +77,7 @@ select:hover,button:hover{border-color:#00d4aa}
 </div>
 
 <div style="text-align:center;padding:20px;font-size:11px;color:#444">
-  Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" style="color:#00d4aa">ChainSight API</a>
+  Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" style="color:#00d4aa">ChainSight API</a> &middot; Data by <a href="https://www.coinlore.com" style="color:#00d4aa">CoinLore</a>
 </div>
 
 <script>
@@ -93,8 +93,8 @@ async function init(){
     fetch(API+"/v1/defi/protocols?limit=5").then(r=>r.json()),
   ]);
 
-  const btc=t.find(c=>c.symbol==="btc");
-  const eth=t.find(c=>c.symbol==="eth");
+  const btc=t.find(c=>c.symbol==="BTC");
+  const eth=t.find(c=>c.symbol==="ETH");
   if(btc){document.getElementById("btcPrice").textContent="$"+btc.current_price.toLocaleString();document.getElementById("btcChange").innerHTML=`<span class="${btc.price_change_percentage_24h>=0?"up":"dn"}">${btc.price_change_percentage_24h>=0?"+":""}${btc.price_change_percentage_24h?.toFixed(1)||0}% 24h</span>`;}
   if(eth){document.getElementById("ethPrice").textContent="$"+eth.current_price.toLocaleString();document.getElementById("ethChange").innerHTML=`<span class="${eth.price_change_percentage_24h>=0?"up":"dn"}">${eth.price_change_percentage_24h>=0?"+":""}${eth.price_change_percentage_24h?.toFixed(1)||0}% 24h</span>`;}
 

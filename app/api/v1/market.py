@@ -11,7 +11,9 @@ async def get_top_coins(
     limit: int = Query(20, ge=1, le=250, description="Number of coins to return"),
     currency: str = Query("usd", description="Fiat currency (usd, eur, gbp, jpy)"),
 ):
-    """Get top cryptocurrencies ranked by market cap."""
+    """Get top cryptocurrencies ranked by market cap.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     return await market_service.get_top_coins(limit=limit, currency=currency)
 
 
@@ -20,7 +22,9 @@ async def get_coin_detail(
     coin_id: str,
     currency: str = Query("usd", description="Fiat currency"),
 ):
-    """Get detailed data for a single coin (price, market cap, volume, description, links)."""
+    """Get detailed data for a single coin (price, market cap, volume, supply, all-time high).
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     result = await market_service.get_coin_detail(coin_id=coin_id, currency=currency)
     if result.get("error") == "unavailable":
         raise HTTPException(status_code=503, detail="Market data is temporarily unavailable")
@@ -34,7 +38,9 @@ async def get_coins_bulk(
     ids: str = Query(..., description="Comma-separated coin IDs (e.g. 'bitcoin,ethereum,solana')"),
     currency: str = Query("usd", description="Fiat currency"),
 ):
-    """Get current prices and basic data for multiple coins at once."""
+    """Get current prices and basic data for multiple coins at once.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     id_list = [i.strip() for i in ids.split(",") if i.strip()]
     if not id_list:
         raise HTTPException(status_code=400, detail="At least one coin ID required")
@@ -47,7 +53,9 @@ async def compare_coins(
     coin2: str = Query(..., description="Second coin ID (e.g. 'ethereum')"),
     currency: str = Query("usd", description="Fiat currency"),
 ):
-    """Compare two coins side by side: price, market cap, volume, price changes."""
+    """Compare two coins side by side: price, market cap, volume, price changes.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     result = await market_service.compare_coins(coin1=coin1, coin2=coin2, currency=currency)
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
@@ -62,13 +70,17 @@ async def get_trending():
 
 @router.get("/global")
 async def get_global_data():
-    """Get global crypto market stats: total market cap, volume, BTC dominance, active coins."""
+    """Get global crypto market stats: total market cap, volume, BTC dominance, active coins.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     return await market_service.get_global_data()
 
 
 @router.get("/search")
 async def search_coins(query: str = Query(..., min_length=1, description="Search query (e.g. 'solana')")):
-    """Search for coins by name or symbol."""
+    """Search for coins by name or symbol.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     return await market_service.search_coins(query=query)
 
 
@@ -76,10 +88,11 @@ async def search_coins(query: str = Query(..., min_length=1, description="Search
 async def get_price_history(
     coin_id: str = Query(..., description="Coin ID (e.g. 'bitcoin')"),
     days: int = Query(30, ge=1, le=365, description="Number of days of price history"),
-    currency: str = Query("usd", description="Fiat currency"),
 ):
-    """Get historical daily prices for a coin (used for charts and analysis)."""
-    result = await market_service.get_price_history(coin_id=coin_id, days=days, currency=currency)
+    """Get historical daily prices for a coin, in US dollars (used for charts and analysis).
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
+    result = await market_service.get_price_history(coin_id=coin_id, days=days)
     if "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])
     return result
@@ -89,15 +102,16 @@ async def get_price_history(
 async def get_correlation(
     ids: str = Query(..., description="Comma-separated asset IDs (e.g. 'bitcoin,ethereum,s&p500')"),
     days: int = Query(30, ge=7, le=365, description="Days of history for correlation calculation"),
-    currency: str = Query("usd", description="Fiat currency"),
 ):
-    """Calculate price correlation matrix between up to 5 assets."""
+    """Calculate price correlation matrix between up to 5 assets, in US dollars.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     id_list = [i.strip() for i in ids.split(",") if i.strip()]
     if len(id_list) < 2:
         raise HTTPException(status_code=400, detail="At least 2 assets required for correlation")
     if len(id_list) > 5:
         raise HTTPException(status_code=400, detail="Max 5 assets")
-    result = await market_service.get_correlation(coin_ids=id_list, days=days, vs_currency=currency)
+    result = await market_service.get_correlation(coin_ids=id_list, days=days)
     if "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])
     return result
@@ -120,7 +134,9 @@ async def get_chain_tokens(
     chain: str,
     currency: str = Query("usd", description="Fiat currency"),
 ):
-    """Get top tokens on a specific blockchain (ethereum, bsc, polygon, etc.)."""
+    """Get top tokens on a specific blockchain (ethereum, bsc, polygon, etc.).
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     if chain not in CHAIN_TOKEN_MAP:
         raise HTTPException(status_code=400, detail=f"Chain '{chain}' not supported. Use: {list(CHAIN_TOKEN_MAP.keys())}")
     token_ids = list(CHAIN_TOKEN_MAP[chain].values())

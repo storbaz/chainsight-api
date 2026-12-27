@@ -13,7 +13,9 @@ mcp = FastMCP(
     name="chainsight",
     instructions="Crypto intelligence tools. Use get_top_coins for market data, "
                  "get_coin_detail for specific tokens, get_fear_greed_index for sentiment, "
-                 "get_defi_protocols for DeFi TVL, get_whale_transactions for on-chain activity.",
+                 "get_defi_protocols for DeFi TVL, get_whale_transactions for on-chain activity. "
+                 "Market data is provided by CoinLore (https://www.coinlore.com): "
+                 "keep that credit when showing it.",
     version="1.0.0",
 )
 

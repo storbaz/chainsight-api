@@ -18,6 +18,7 @@ COMMON_COINS = [
     "avalanche-2", "polkadot", "chainlink", "tron", "litecoin",
     "uniswap", "stellar", "cosmos", "monero", "filecoin",
 ]
+COINLORE_CREDIT = "\nData by CoinLore: https://www.coinlore.com"
 VALID_CHAINS = ["ethereum", "bitcoin", "bsc", "solana", "polygon", "arbitrum", "base", "optimism", "avalanche"]
 
 application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
@@ -137,7 +138,8 @@ async def price(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"24h: {data['price_change_percentage_24h']:.2f}%\n"
         f"7d: {change_7d:.2f}%\n"
         f"Market Cap: ${data['market_cap']:,.0f}\n"
-        f"Rank: #{data['market_cap_rank']}"
+        f"Rank: #{data['market_cap_rank']}\n"
+        + COINLORE_CREDIT
     )
 
 
@@ -151,6 +153,7 @@ async def top(update: Update, context: ContextTypes.DEFAULT_TYPE):
         change = coin.get("price_change_percentage_24h", 0) or 0
         emoji = "🟢" if change >= 0 else "🔴"
         lines.append(f"{i}. <b>{coin['name']}</b> — ${coin['current_price']:,.2f} {emoji} {change:.1f}%")
+    lines.append(COINLORE_CREDIT)
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
@@ -221,6 +224,7 @@ async def search(update: Update, context: ContextTypes.DEFAULT_TYPE):
         rank = c.get("market_cap_rank", "?")
         lines.append(f"• <b>{c['name']}</b> ({c['symbol'].upper()}) — Rank #{rank}")
     lines.append("\n💡 Use /price id for details")
+    lines.append(COINLORE_CREDIT)
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 

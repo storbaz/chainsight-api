@@ -278,7 +278,7 @@ GET /v1/forex/overview
 
 | Asset Class | Coverage | Source |
 |------------|----------|--------|
-| Crypto | 15,000+ coins | CoinGecko + CoinPaprika |
+| Crypto | 15,000+ coins | [CoinLore](https://www.coinlore.com) |
 | Forex | 13 major pairs | ECB (Frankfurter API) |
 | Stocks | SPY, QQQ, AAPL, TSLA, NVDA... | Yahoo Finance |
 | Commodities | Gold, Silver, Oil | Yahoo Finance |

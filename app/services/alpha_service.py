@@ -3,7 +3,7 @@ import time
 import httpx
 from cachetools import TTLCache
 from app.config import settings
-from app.services.market_service import market_service
+from app.services.market_service import CREDIT, market_service
 
 cache = TTLCache(maxsize=100, ttl=300)
 http_client = httpx.AsyncClient(timeout=15)
@@ -27,7 +27,7 @@ class AlphaService:
                 mcap = coin.get("market_cap", 1) or 1
                 vol_mcap_ratio = volume / mcap if mcap > 0 else 0
                 price_change = coin.get("price_change_percentage_24h", 0) or 0
-                price_change_7d = coin.get("price_change_percentage_7d_in_currency", 0) or 0
+                price_change_7d = coin.get("price_change_percentage_7d", 0) or 0
 
                 if vol_mcap_ratio > 0.15 and price_change > 0:
                     signal_strength = round(vol_mcap_ratio * 100 + abs(price_change), 1)
@@ -44,6 +44,7 @@ class AlphaService:
                         "signal": "ACCUMULATION",
                         "strength": min(signal_strength, 100),
                         "reason": f"Volume/MCap ratio {vol_mcap_ratio:.1%} with +{price_change:.1f}% price action",
+                        **CREDIT,
                     })
 
             signals.sort(key=lambda x: x["strength"], reverse=True)
@@ -105,6 +106,7 @@ class AlphaService:
                         "volume_mcap_ratio": round(vol_mcap, 4),
                         "anomaly_type": "HIGH_VOLUME" if change_24h >= 0 else "SELL_PRESSURE",
                         "description": f"Volume is {vol_mcap:.1%} of market cap",
+                        **CREDIT,
                     })
 
             anomalies.sort(key=lambda x: x["volume_mcap_ratio"], reverse=True)
@@ -272,7 +274,8 @@ class AlphaService:
                 "bias": bias,
                 "disclaimer": "This is NOT financial advice. Do your own research.",
                 "timestamp": int(time.time()),
-                "source": "ChainSight Alpha Engine",
+                "engine": "ChainSight Alpha Engine",
+                **CREDIT,
             }
 
             cache[key] = result

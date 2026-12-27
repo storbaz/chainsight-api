@@ -2,8 +2,9 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from app.config import settings
+from app.services.market_service import UnsupportedCurrency
 from app.api.v1 import market, defi, whales, health, alerts, news, admin, security, signals, forex, admin_publish
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,8 @@ def create_app() -> FastAPI:
             "# ChainSight API — Unified Crypto Intelligence\n\n"
             "**30+ endpoints** for real-time crypto prices, on-chain whale tracking, DeFi analytics, "
             "security checks (honeypot), forex/stocks, and alpha signals.\n\n"
+            "Market data provided by [CoinLore](https://www.coinlore.com). "
+            "Please keep this credit wherever you show the data publicly.\n\n"
             "---\n\n"
             "## Quick Start\n"
             "1. **Market data** — `/v1/market/top`, `/v1/market/coin/{id}`, `/v1/defi/protocols`, `/v1/whales/eth`\n"
@@ -99,6 +102,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(UnsupportedCurrency)
+    async def unsupported_currency(request: Request, exc: UnsupportedCurrency):
+        return JSONResponse(status_code=400, content={"detail": f"Currency '{exc}' is not supported"})
 
     app.include_router(health.router, tags=["Health"])
     app.include_router(market.router, prefix="/v1")
@@ -177,7 +184,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 
 <section>
 <h2>Widgets</h2>
-<p style="color:#888;font-size:12px;margin-bottom:12px">All widgets are free and include a "Powered by ChainSight" link.</p>
+<p style="color:#888;font-size:12px;margin-bottom:12px">All widgets are free and include a "Powered by ChainSight" link. Prices also credit CoinLore: please keep that credit visible.</p>
 </section>
 
 <section>
@@ -216,7 +223,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 </div>
 </section>
 
-<div style="text-align:center;padding:20px;font-size:11px;color:#444">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" style="color:#00d4aa">ChainSight API</a></div>
+<div style="text-align:center;padding:20px;font-size:11px;color:#444">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" style="color:#00d4aa">ChainSight API</a> &middot; Data by <a href="https://www.coinlore.com" style="color:#00d4aa">CoinLore</a></div>
 </body>
 </html>"""
 
@@ -244,6 +251,8 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   var isPro=apiKey&&apiKey.indexOf("cs_")===0;
   var ftHtml=isPro?"":'<div style="text-align:center;padding:6px 0 0;font-size:9px;color:'+sub+';letter-spacing:.5px">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank" style="color:'+accent+';text-decoration:none">ChainSight</a></div>';
 
+  var credit='Data by <a href="https://www.coinlore.com" target="_blank" style="color:'+accent+';text-decoration:none">CoinLore</a>';
+
   var premiumOnly=['white-label','portfolio-advanced','alerts-live','whale-tracker'];
   if(premiumOnly.indexOf(type)!==-1&&!isPro){
     host.innerHTML='<div style="font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:20px;border-radius:12px;border:1px solid '+border+';text-align:center;max-width:400px"><div style="font-size:14px;font-weight:700;margin-bottom:8px">Widget not available</div><div style="font-size:12px;color:'+sub+';margin-bottom:12px">Available types: card, ticker, portfolio, whale-alerts.</div></div>';
@@ -253,7 +262,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   if(type==="ticker"){
     host.innerHTML='<style>#cs-tk{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:8px 16px;border-radius:6px;overflow:hidden;white-space:nowrap;font-size:13px;display:flex;gap:24px;align-items:center;border:1px solid '+border+'}#cs-tk .cs{font-weight:700}#cs-tk .cv{margin-left:4px}#cs-tk .cc{font-size:11px;margin-left:4px}#cs-tk .up{color:'+accent+'}#cs-tk .dn{color:#ff4757}#cs-tk .lb{font-size:10px;color:'+sub+';margin-right:8px;text-transform:uppercase;letter-spacing:1px}</style><div id="cs-tk"><span class="lb">'+label+'</span></div>';
     fetch(API+"/v1/market/top?limit="+coins).then(function(r){return r.json()}).then(function(d){
-      document.getElementById("cs-tk").innerHTML='<span class="lb">'+label+'</span>'+d.map(function(c){var ch=c.price_change_percentage_24h||0;return'<span><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cv">$'+c.current_price.toLocaleString()+'</span><span class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</span></span>'}).join('<span style="color:'+border+'">|</span>')+ftHtml;
+      document.getElementById("cs-tk").innerHTML='<span class="lb">'+label+'</span>'+d.map(function(c){var ch=c.price_change_percentage_24h||0;return'<span><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cv">$'+c.current_price.toLocaleString()+'</span><span class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</span></span>'}).join('<span style="color:'+border+'">|</span>')+'<span style="font-size:10px;color:'+sub+'">'+credit+'</span>'+ftHtml;
     });
   }
 
@@ -262,7 +271,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
     try{saved=JSON.parse(localStorage.getItem("cs-portfolio")||"[]");}catch(e){}
     var inputHtml='<div style="display:flex;gap:6px;margin-bottom:10px"><input id="cs-pi" placeholder="coin id (bitcoin)" style="flex:1;padding:6px;border-radius:4px;border:1px solid '+border+';background:'+card+';color:'+txt+';font-size:12px"><input id="cs-pq" type="number" placeholder="qty" value="1" style="width:60px;padding:6px;border-radius:4px;border:1px solid '+border+';background:'+card+';color:'+txt+';font-size:12px"><button id="cs-pa" style="padding:6px 10px;border-radius:4px;border:none;background:'+accent+';color:#000;font-weight:700;cursor:pointer;font-size:12px">+</button></div>';
     var histHtml=type==="portfolio-advanced"?'<div id="cs-ph" style="margin-top:10px"></div>':'';
-    host.innerHTML='<style>#cs-pf{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;border:1px solid '+border+'}#cs-pf .hd{font-size:14px;font-weight:700;margin-bottom:10px}#cs-pf .rw{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid '+border+';font-size:12px}#cs-pf .rw:last-child{border:none}#cs-pf .tp{text-align:right;font-weight:700;margin-top:10px;font-size:14px}#cs-pf .ft{text-align:center;font-size:10px;color:'+sub+';margin-top:8px}#cs-pf .ft a{color:'+accent+';text-decoration:none}#cs-pf .pl{color:#ff4757}#cs-pf .pm{color:'+accent+'}</style><div id="cs-pf"><div class="hd">'+label+' Portfolio</div>'+inputHtml+'<div id="cs-pl"></div><div class="tp" id="cs-pt"></div>'+histHtml+'<div class="ft">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank">ChainSight</a></div></div>';
+    host.innerHTML='<style>#cs-pf{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;border:1px solid '+border+'}#cs-pf .hd{font-size:14px;font-weight:700;margin-bottom:10px}#cs-pf .rw{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid '+border+';font-size:12px}#cs-pf .rw:last-child{border:none}#cs-pf .tp{text-align:right;font-weight:700;margin-top:10px;font-size:14px}#cs-pf .ft{text-align:center;font-size:10px;color:'+sub+';margin-top:8px}#cs-pf .ft a{color:'+accent+';text-decoration:none}#cs-pf .pl{color:#ff4757}#cs-pf .pm{color:'+accent+'}</style><div id="cs-pf"><div class="hd">'+label+' Portfolio</div>'+inputHtml+'<div id="cs-pl"></div><div class="tp" id="cs-pt"></div>'+histHtml+'<div class="ft">'+credit+' &middot; Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank">ChainSight</a></div></div>';
     document.getElementById("cs-pa").onclick=function(){
       var id=document.getElementById("cs-pi").value.trim();
       var qty=parseFloat(document.getElementById("cs-pq").value)||1;
@@ -316,7 +325,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   }
 
   else{
-    host.innerHTML='<style>#cs-w{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;margin:0 auto;border:1px solid '+border+'}#cs-w .h{text-align:center;margin-bottom:12px}#cs-w .h h3{font-size:16px;margin:0}#cs-w .h p{font-size:11px;color:'+sub+'}#cs-w .fg{background:'+card+';border-radius:10px;padding:16px;text-align:center;margin-bottom:12px}#cs-w .fg .v{font-size:36px;font-weight:700}#cs-w .fg .l{font-size:12px;color:'+sub+'}#cs-w .cl{display:grid;gap:8px}#cs-w .c{background:'+card+';border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center}#cs-w .ci{display:flex;align-items:center;gap:8px}#cs-w .cs{font-weight:700;font-size:13px}#cs-w .cn{font-size:11px;color:'+sub+'}#cs-w .cp{text-align:right}#cs-w .cv{font-weight:700;font-size:13px}#cs-w .cc{font-size:11px}#cs-w .up{color:'+accent+'}#cs-w .dn{color:#ff4757}#cs-w .ft{text-align:center;margin-top:12px;font-size:10px;color:'+sub+'}#cs-w .ft a{color:'+accent+';text-decoration:none}</style><div id="cs-w"><div class="h"><h3>'+label+'</h3><p>Real-time crypto data</p></div><div class="fg" id="cs-fg"><div class="v">--</div><div class="l">Loading...</div></div><div class="cl" id="cs-coins"></div><div class="ft">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank">ChainSight</a></div></div>';
+    host.innerHTML='<style>#cs-w{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;margin:0 auto;border:1px solid '+border+'}#cs-w .h{text-align:center;margin-bottom:12px}#cs-w .h h3{font-size:16px;margin:0}#cs-w .h p{font-size:11px;color:'+sub+'}#cs-w .fg{background:'+card+';border-radius:10px;padding:16px;text-align:center;margin-bottom:12px}#cs-w .fg .v{font-size:36px;font-weight:700}#cs-w .fg .l{font-size:12px;color:'+sub+'}#cs-w .cl{display:grid;gap:8px}#cs-w .c{background:'+card+';border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center}#cs-w .ci{display:flex;align-items:center;gap:8px}#cs-w .cs{font-weight:700;font-size:13px}#cs-w .cn{font-size:11px;color:'+sub+'}#cs-w .cp{text-align:right}#cs-w .cv{font-weight:700;font-size:13px}#cs-w .cc{font-size:11px}#cs-w .up{color:'+accent+'}#cs-w .dn{color:#ff4757}#cs-w .ft{text-align:center;margin-top:12px;font-size:10px;color:'+sub+'}#cs-w .ft a{color:'+accent+';text-decoration:none}</style><div id="cs-w"><div class="h"><h3>'+label+'</h3><p>Real-time crypto data</p></div><div class="fg" id="cs-fg"><div class="v">--</div><div class="l">Loading...</div></div><div class="cl" id="cs-coins"></div><div class="ft">'+credit+' &middot; Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank">ChainSight</a></div></div>';
     async function load(){try{
       var t=await fetch(API+"/v1/market/top?limit="+coins);
       var r=await fetch(API+"/v1/market/fear-greed");

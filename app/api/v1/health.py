@@ -10,7 +10,7 @@ async def health_check():
         "status": "healthy",
         "version": settings.APP_VERSION,
         "services": {
-            "coingecko": "connected",
+            "coinlore": "connected",
             "defillama": "connected",
             "etherscan": "connected",
             "fear_greed": "connected",
