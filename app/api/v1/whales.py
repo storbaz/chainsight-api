@@ -10,7 +10,7 @@ async def get_eth_large_transactions(
     min_value: float = Query(100, ge=1, description="Minimum amount in the chain's native coin (e.g. ETH, BTC)"),
     limit: int = Query(20, ge=1, le=100, description="Max results to return"),
 ):
-    """Get recent large Ethereum transactions (whale movements)."""
+    """Get the largest recent Ethereum transfers. `label` names the exchange when one of its known wallets takes part."""
     return await whale_service.get_whale_transactions(chain="ethereum", min_value=min_value, limit=limit)
 
 
@@ -20,7 +20,10 @@ async def get_chain_whales(
     min_value: float = Query(100, ge=1, description="Minimum amount in the chain's native coin (e.g. ETH, BTC)"),
     limit: int = Query(20, ge=1, le=100, description="Max results to return"),
 ):
-    """Get large transfers of major exchange wallets on bitcoin, ethereum, polygon, arbitrum or avalanche. Solana is also accepted, without amounts."""
+    """Get the largest recent transfers of a chain's native coin, read from public nodes.
+
+    `label` names the exchange when one of its known wallets takes part. Bitcoin only covers exchange wallets,
+    and Solana comes without amounts."""
     if chain not in CHAINS:
         raise HTTPException(status_code=400, detail=f"Chain '{chain}' not supported. Use: {list(CHAINS.keys())}")
     return await whale_service.get_whale_transactions(chain=chain, min_value=min_value, limit=limit)
@@ -30,7 +33,7 @@ async def get_chain_whales(
 async def get_gas_estimate(
     chain: str = Query("ethereum", description="Chain name or 'all' for all chains"),
 ):
-    """Get current gas prices (low/average/fast) for any EVM chain."""
+    """Get current gas prices (low/average/fast) of Bitcoin and any EVM chain."""
     if chain == "all":
         return await whale_service.get_all_chains_gas()
     if chain not in CHAINS:

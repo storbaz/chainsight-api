@@ -108,10 +108,10 @@ async def get_price_history(
 
 @router.get("/correlation")
 async def get_correlation(
-    ids: str = Query(..., description="Comma-separated asset IDs (e.g. 'bitcoin,ethereum,s&p500')"),
+    ids: str = Query(..., description="Comma-separated asset IDs (e.g. 'bitcoin,ethereum,solana')"),
     days: int = Query(30, ge=7, le=365, description="Days of history for correlation calculation"),
 ):
-    """Calculate price correlation matrix between up to 5 assets, in US dollars.
+    """Calculate price correlation matrix between up to 5 coins, in US dollars.
 
     Market data provided by [CoinLore](https://www.coinlore.com)."""
     id_list = [i.strip() for i in ids.split(",") if i.strip()]
@@ -119,6 +119,8 @@ async def get_correlation(
         raise HTTPException(status_code=400, detail="At least 2 assets required for correlation")
     if len(id_list) > 5:
         raise HTTPException(status_code=400, detail="Max 5 assets")
+    if any(i.lower() in ("s&p500", "s&p 500", "sp500", "spy", "^gspc") for i in id_list):
+        raise HTTPException(status_code=400, detail="The S&P 500 is no longer available, use coin IDs only")
     result = await market_service.get_correlation(coin_ids=id_list, days=days)
     if "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])

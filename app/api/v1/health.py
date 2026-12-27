@@ -11,7 +11,7 @@ async def health_check():
         "version": settings.APP_VERSION,
         "services": {
             "coinlore": "connected",
-            "etherscan": "connected",
+            "public_nodes": "connected",
             "fear_greed": "connected",
         },
     }

@@ -14,11 +14,7 @@ class Settings(BaseSettings):
     DEFILLAMA_BASE_URL: str = "https://api.llama.fi"
     DEFILLAMA_YIELDS_URL: str = "https://yields.llama.fi"
     DEFILLAMA_STABLECOINS_URL: str = "https://stablecoins.llama.fi"
-    ETHERSCAN_BASE_URL: str = "https://api.etherscan.io/v2/api"
     FEAR_GREED_URL: str = "https://api.alternative.me/fng/"
-
-    ETHERSCAN_API_KEY: str = ""
-    GOLDRUSH_API_KEY: str = ""
 
     ADMIN_API_KEY: str = ""
     RAPIDAPI_PROXY_SECRET: str = ""

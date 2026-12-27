@@ -109,6 +109,7 @@ class AlertService:
         pending = {
             tx["hash"]: tx for tx in txs
             if tx.get("hash")
+            and tx.get("label")  # Only exchange wallets, or every large transfer would call the webhook.
             and tx.get("token_symbol") == symbol
             and tx.get("value", 0) >= alert["threshold"]
             and _timestamp(tx) >= oldest

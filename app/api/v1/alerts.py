@@ -37,7 +37,7 @@ class CreateAlertRequest(BaseModel):
 
 @router.post("/webhook", dependencies=storage)
 async def create_webhook_alert(body: CreateAlertRequest, owner: str = Depends(rapidapi_user)):
-    """Create a webhook that is called for each new whale transaction above the threshold."""
+    """Create a webhook that is called for each new transfer of a major exchange wallet above the threshold."""
     if body.alert_type not in ALERT_TYPES:
         raise HTTPException(status_code=400, detail=f"alert_type must be one of {ALERT_TYPES}")
     if body.chain not in ALERT_CHAINS:

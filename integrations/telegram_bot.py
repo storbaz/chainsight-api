@@ -76,14 +76,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/price coin — Get coin price\n"
         "/top — Top 10 coins\n"
         "/feargreed — Fear & Greed Index\n"
-        "/overview — Gold, forex, stocks & crypto\n"
+        "/overview — Major currency pairs\n"
         "/search query — Search coins\n\n"
         "<b>Security:</b>\n"
         "/gas — Gas prices (all chains)\n"
         "/honeypot address — Check token safety\n\n"
-        "<b>Forex & Commodities:</b>\n"
-        "/forex pair — Forex rate (EUR/USD)\n"
-        "/stocks symbol — Stock price (AAPL)\n\n"
+        "<b>Exchange rates:</b>\n"
+        "/forex pair — Forex rate (EUR/USD)\n\n"
         "<b>Whales:</b>\n"
         "/whales chain — Whale txs (eth/btc/bsc/sol)\n\n"
         "<b>News:</b>\n"
@@ -177,9 +176,9 @@ async def gas(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         f"⛽ <b>Ethereum Gas</b>\n\n"
-        f"Low: {data['low']:.1f} Gwei\n"
-        f"Average: {data['average']:.1f} Gwei\n"
-        f"Fast: {data['fast']:.1f} Gwei",
+        f"Low: {data['low']:.2f} Gwei\n"
+        f"Average: {data['average']:.2f} Gwei\n"
+        f"Fast: {data['fast']:.2f} Gwei",
         parse_mode="HTML",
     )
 
@@ -190,10 +189,10 @@ async def gas_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Error. Try again.")
         return
     lines = ["⛽ <b>Gas Prices — All Chains</b>\n"]
-    for chain in chains_data.get("chains", []):
+    for chain in chains_data:
         g = await _get("/v1/whales/gas", {"chain": chain["id"]})
         if g and "low" in g:
-            lines.append(f"<b>{chain['name']}</b>: {g['low']:.1f} / {g['average']:.1f} / {g['fast']:.1f} {g.get('unit', 'gwei')}")
+            lines.append(f"<b>{chain['name']}</b>: {g['low']:.2f} / {g['average']:.2f} / {g['fast']:.2f} {g.get('unit', 'gwei')}")
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
@@ -269,68 +268,16 @@ async def forex(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
-async def stocks(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
-        await update.message.reply_text(
-            "Usage: /stocks AAPL\n\n"
-            "Popular: AAPL, TSLA, NVDA, MSFT, GOOGL, SPY, QQQ"
-        )
-        return
-    symbol = context.args[0].upper().strip()
-    if not symbol.isalpha():
-        await update.message.reply_text("Invalid symbol. Use letters only (e.g. AAPL).")
-        return
-    data = await _get("/v1/forex/history", {"symbol": symbol, "range": "5d", "interval": "1d"})
-    if not data or "error" in data:
-        await update.message.reply_text(f"Could not get data for {symbol}")
-        return
-    summary = data.get("summary", {})
-    current = summary.get("current", 0)
-    high = summary.get("high", 0)
-    low = summary.get("low", 0)
-    change = summary.get("change_pct", 0)
-    emoji = "🟢" if change >= 0 else "🔴"
-    await update.message.reply_text(
-        f"📈 <b>{symbol}</b>\n\n"
-        f"Price: ${current:,.2f}\n"
-        f"5d Change: {emoji} {change:+.2f}%\n"
-        f"5d High: ${high:,.2f}\n"
-        f"5d Low: ${low:,.2f}",
-        parse_mode="HTML",
-    )
-
-
 async def overview(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = await _get("/v1/forex/overview")
     if not data:
         await update.message.reply_text("Error. Try again.")
         return
-    forex_pairs = data.get("forex", [])[:5]
-    stocks_list = data.get("stocks", [])[:5]
-    commodities = data.get("commodities", [])[:4]
-    lines = ["📊 <b>Market Overview</b>\n"]
-    if commodities:
-        lines.append("<b>Commodities:</b>")
-        for c in commodities:
-            price = c.get("price", 0) or 0
-            ch = c.get("change_24h", 0) or 0
-            emoji = "🟢" if ch >= 0 else "🔴"
-            name = c.get("name", c["symbol"])
-            lines.append(f"  {name}: ${price:,.2f} {emoji} {ch:+.2f}%")
-    if forex_pairs:
-        lines.append("\n<b>Forex:</b>")
-        for p in forex_pairs:
-            price = p.get("price", 0) or 0
-            ch = p.get("change_24h", 0) or 0
-            emoji = "🟢" if ch >= 0 else "🔴"
-            lines.append(f"  {p['symbol']}: {price:.4f} {emoji} {ch:+.2f}%")
-    if stocks_list:
-        lines.append("\n<b>Stocks:</b>")
-        for s in stocks_list:
-            price = s.get("price", 0) or 0
-            ch = s.get("change_24h", 0) or 0
-            emoji = "🟢" if ch >= 0 else "🔴"
-            lines.append(f"  {s['symbol']}: ${price:,.2f} {emoji} {ch:+.2f}%")
+    lines = [f"📊 <b>Major currency pairs</b> ({data['date']}, ECB)\n"]
+    for p in data["forex"]:
+        change = p["change_24h"]
+        emoji = "🟢" if change >= 0 else "🔴"
+        lines.append(f"{p['symbol']}: {p['price']:.4f} {emoji} {change:+.2f}%")
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
@@ -526,7 +473,6 @@ application.add_handler(CommandHandler("gasall", gas_all))
 application.add_handler(CommandHandler("search", search))
 application.add_handler(CommandHandler("honeypot", honeypot))
 application.add_handler(CommandHandler("forex", forex))
-application.add_handler(CommandHandler("stocks", stocks))
 application.add_handler(CommandHandler("overview", overview))
 application.add_handler(CommandHandler("whales", whales))
 application.add_handler(CommandHandler("news", news))

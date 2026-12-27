@@ -19,27 +19,34 @@ def anyio_backend():
 def clean(monkeypatch):
     monkeypatch.setattr(whales_module, "cache", {})
     monkeypatch.setattr(whales_module, "stale_cache", {})
-    monkeypatch.setattr(whales_module, "EXPLORER_INTERVAL", 0)
+
+
+BINANCE = WHALE_ADDRESSES["ethereum"][2]["address"]
 
 
 @pytest.fixture
-def explorer(monkeypatch):
-    class FakeClient:
+def node(monkeypatch):
+    """A chain whose blocks hold the transactions given for them."""
+    class FakeNode:
         def __init__(self):
-            self.calls, self.txs = [], []
+            self.latest, self.txs, self.read, self.broken = 1000, {}, [], set()
 
-        async def get(self, url, params=None, **kwargs):
-            self.calls.append((url, params))
-            txs = self.txs
-            return type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"result": txs}})()
+        async def rpc(self, chain, method, params):
+            if method == "eth_blockNumber":
+                return hex(self.latest)
+            number = int(params[0], 16)
+            self.read.append(number)
+            if number in self.broken:
+                raise KeyError("result")
+            return {"number": hex(number), "timestamp": hex(int(time.time())), "transactions": self.txs.get(number, [])}
 
-    fake = FakeClient()
-    monkeypatch.setattr(whales_module, "http_client", fake)
+    fake = FakeNode()
+    monkeypatch.setattr(WhaleService, "_rpc", lambda self, *args: fake.rpc(*args))
     return fake
 
 
-def evm_tx(hash_, ether, age=60, **extra):
-    return {"hash": hash_, "value": str(int(ether * 1e18)), "timeStamp": str(int(time.time()) - age), **extra}
+def evm_tx(hash_, ether, sender="0xaa", to="0xbb"):
+    return {"hash": hash_, "value": hex(int(ether * 1e18)), "from": sender, "to": to, "gasPrice": "0x1"}
 
 
 def out(address, btc):
@@ -51,28 +58,40 @@ def btc_tx(vin, vout):
 
 
 @pytest.mark.anyio
-async def test_every_wallet_is_read_once_and_shared_between_queries(explorer):
-    explorer.txs = [evm_tx("small", 5), evm_tx("big", 500)]
+async def test_blocks_are_read_once_and_shared_between_queries(node):
+    node.txs[1000] = [evm_tx("small", 5, to=None), evm_tx("big", 500, sender=BINANCE.upper().replace("X", "x")), evm_tx("dust", 0.5)]
     service = WhaleService()
-    assert [t["hash"] for t in await service.get_whale_transactions("ethereum", 100, 20)] == ["big"]
+    assert [(t["hash"], t["label"]) for t in await service.get_whale_transactions("ethereum", 100, 20)] == [("big", "Binance")]
     assert [t["hash"] for t in await service.get_whale_transactions("ethereum", 1, 20)] == ["big", "small"]
-    assert len(explorer.calls) == len(WHALE_ADDRESSES["ethereum"])
+    assert len(node.read) == len(set(node.read)) == CHAINS["ethereum"]["scan_blocks"]
 
 
 @pytest.mark.anyio
-async def test_old_and_failed_transactions_are_left_out(explorer):
-    explorer.txs = [evm_tx("ok", 5), evm_tx("old", 900, age=30 * 86400), evm_tx("failed", 900, isError="1")]
-    result = await WhaleService().get_whale_transactions("ethereum", 1, 20)
-    assert [t["hash"] for t in result] == ["ok"]
+async def test_next_scan_only_reads_new_and_unread_blocks(node):
+    service = WhaleService()
+    node.broken = {999}
+    await service._fetch_evm_txs("ethereum")
+    node.read.clear()
+    node.broken, node.latest = set(), 1002
+    await service._fetch_evm_txs("ethereum")
+    assert sorted(node.read) == [999, 1000, 1001, 1002]
 
 
 @pytest.mark.anyio
-async def test_avalanche_uses_its_own_explorer_without_our_key(explorer):
-    explorer.txs = [evm_tx("a", 5)]
-    await WhaleService().get_whale_transactions("avalanche", 1, 20)
-    assert all("routescan" in url and "apikey" not in params for url, params in explorer.calls)
-    # Avalanche and Arbitrum are past block 99,999,999, the usual "latest" placeholder.
-    assert not any("endblock" in params for _, params in explorer.calls)
+async def test_exchange_transfers_are_kept_over_unknown_ones(node, monkeypatch):
+    monkeypatch.setattr(whales_module, "MAX_UNLABELLED", 1)
+    node.txs[1000] = [evm_tx("a", 50), evm_tx("b", 60), evm_tx("exchange", 2, to=BINANCE)]
+    assert {t["hash"] for t in await WhaleService()._refresh_txs("ethereum")} == {"b", "exchange"}
+
+
+@pytest.mark.anyio
+async def test_gas_comes_from_the_tips_of_the_last_blocks(monkeypatch):
+    async def rpc(self, chain, method, params):
+        return {"baseFeePerGas": ["0x1", hex(10 ** 9)], "reward": [[hex(10 ** 9 * n) for n in (1, 2, 5)]] * 3}
+
+    monkeypatch.setattr(WhaleService, "_rpc", rpc)
+    gas = await WhaleService().get_gas_estimate("polygon")
+    assert (gas["low"], gas["average"], gas["fast"], gas["base_fee"]) == (2, 3, 6, 1)
 
 
 @pytest.mark.anyio
@@ -83,9 +102,9 @@ async def test_failed_refresh_keeps_the_last_known_data(monkeypatch):
         return []
 
     monkeypatch.setattr(service, "_fetch_bitcoin_txs", nothing)
-    recent = {"hash": "x", "timestamp": str(int(time.time()))}
+    recent = {"hash": "x", "label": "Binance", "timestamp": str(int(time.time()))}
     whales_module.stale_cache["whales_bitcoin"] = [recent, {"hash": "old", "timestamp": "1"}]
-    assert await service._refresh_txs("bitcoin", {}) == [recent]
+    assert await service._refresh_txs("bitcoin") == [recent]
 
 
 def test_bitcoin_amount_excludes_the_change():

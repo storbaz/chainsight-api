@@ -1,97 +1,65 @@
+# scan_blocks is how many blocks back the first scan of a chain goes, and the most that a later one reads.
 CHAINS = {
     "bitcoin": {
         "name": "Bitcoin",
         "symbol": "BTC",
-        "chain_id": "bitcoin",
-        "explorer_api": "https://blockstream.info/api",
         "explorer_url": "https://blockstream.info",
         "rpc": "https://blockstream.info/api",
-        "native_price_id": "bitcoin",
-        "gas_api": "blockstream",
     },
     "ethereum": {
         "name": "Ethereum",
         "symbol": "ETH",
-        "chain_id": 1,
-        "explorer_api": "https://api.etherscan.io/v2/api",
         "explorer_url": "https://etherscan.io",
-        "rpc": "https://eth.llamarpc.com",
-        "native_price_id": "ethereum",
-        "gas_api": "etherscan",
+        "rpc": "https://ethereum-rpc.publicnode.com",
+        "scan_blocks": 90,
     },
     "solana": {
         "name": "Solana",
         "symbol": "SOL",
-        "chain_id": "solana",
-        "explorer_api": "https://public-api.solscan.io",
         "explorer_url": "https://solscan.io",
         "rpc": "https://api.mainnet-beta.solana.com",
-        "native_price_id": "solana",
-        "gas_api": "solana",
     },
     "bsc": {
         "name": "BNB Chain",
         "symbol": "BNB",
-        "chain_id": 56,
-        "goldrush_chain_id": "bsc-mainnet",
-        "explorer_api": "https://api.etherscan.io/v2/api",
         "explorer_url": "https://bscscan.com",
-        "rpc": "https://bsc-dataseed1.binance.org",
-        "native_price_id": "binancecoin",
-        "gas_api": "etherscan",
+        "rpc": "https://bsc-rpc.publicnode.com",
+        "scan_blocks": 60,
     },
     "polygon": {
         "name": "Polygon",
         "symbol": "MATIC",
-        "chain_id": 137,
-        "explorer_api": "https://api.etherscan.io/v2/api",
         "explorer_url": "https://polygonscan.com",
         "rpc": "https://polygon-bor-rpc.publicnode.com",
-        "native_price_id": "matic-network",
-        "gas_api": "etherscan",
+        "scan_blocks": 120,
     },
     "arbitrum": {
         "name": "Arbitrum",
         "symbol": "ETH",
-        "chain_id": 42161,
-        "explorer_api": "https://api.etherscan.io/v2/api",
-        "blockscout_api": "https://arbitrum.blockscout.com/api",
         "explorer_url": "https://arbiscan.io",
-        "rpc": "https://arb1.arbitrum.io/rpc",
-        "native_price_id": "ethereum",
-        "gas_api": "etherscan",
+        "rpc": "https://arbitrum-one-rpc.publicnode.com",
+        "scan_blocks": 200,
     },
     "base": {
         "name": "Base",
         "symbol": "ETH",
-        "chain_id": 8453,
-        "explorer_api": "https://api.etherscan.io/v2/api",
-        "blockscout_api": "https://base.blockscout.com/api",
         "explorer_url": "https://basescan.org",
-        "rpc": "https://mainnet.base.org",
-        "native_price_id": "ethereum",
-        "gas_api": "etherscan",
+        "rpc": "https://base-rpc.publicnode.com",
+        "scan_blocks": 60,
     },
     "optimism": {
         "name": "Optimism",
         "symbol": "ETH",
-        "chain_id": 10,
-        "explorer_api": "https://api.etherscan.io/v2/api",
         "explorer_url": "https://optimistic.etherscan.io",
-        "rpc": "https://mainnet.optimism.io",
-        "native_price_id": "ethereum",
-        "gas_api": "etherscan",
+        "rpc": "https://optimism-rpc.publicnode.com",
+        "scan_blocks": 60,
     },
     "avalanche": {
         "name": "Avalanche",
         "symbol": "AVAX",
-        "chain_id": 43114,
-        "explorer_api": "https://api.etherscan.io/v2/api",
         "explorer_url": "https://snowtrace.io",
-        "txlist_api": "https://api.routescan.io/v2/network/mainnet/evm/43114/etherscan/api",
-        "rpc": "https://api.avax.network/ext/bc/C/rpc",
-        "native_price_id": "avalanche-2",
-        "gas_api": "etherscan",
+        "rpc": "https://avalanche-c-chain-rpc.publicnode.com",
+        "scan_blocks": 500,
     },
 }
 
@@ -176,8 +144,9 @@ WHALE_ADDRESSES = {
 
 BITCOIN_QUIET_WALLETS = 3
 
-# Etherscan's free plan has no BNB Chain, Base or Optimism, and Solana comes without amounts.
-ALERT_CHAINS = ["bitcoin", "ethereum", "polygon", "arbitrum", "avalanche"]
+# Alerts get new transfers every 15 minutes at most: the other chains add more blocks than a scan reads,
+# and Solana comes without amounts.
+ALERT_CHAINS = ["bitcoin", "ethereum", "avalanche"]
 
 
 CHAIN_TOKEN_MAP = {

@@ -47,7 +47,7 @@ def create_app() -> FastAPI:
         description=(
             "# ChainSight API — Unified Crypto Intelligence\n\n"
             "**30+ endpoints** for real-time crypto prices, on-chain whale tracking, "
-            "security checks (honeypot), forex/stocks, and alpha signals.\n\n"
+            "security checks (honeypot), exchange rates, and alpha signals.\n\n"
             "Market data provided by [CoinLore](https://www.coinlore.com). "
             "Token security checks powered by [GoPlus Security](https://gopluslabs.io). "
             "Please keep these credits wherever you show the data publicly.\n\n"
@@ -82,11 +82,11 @@ def create_app() -> FastAPI:
         openapi_tags=[
             {"name": "Health", "description": "API health checks"},
             {"name": "Market", "description": "Real-time prices, top gainers, global stats, fear & greed index"},
-            {"name": "Whales", "description": "On-chain whale transaction tracking across 5 chains, and gas prices"},
-            {"name": "Forex", "description": "Forex rates, stocks, commodities via ECB + Yahoo Finance"},
+            {"name": "Whales", "description": "Largest on-chain transfers and gas prices, read from public nodes"},
+            {"name": "Forex", "description": "Currency rates published by the European Central Bank"},
             {"name": "Security", "description": "Honeypot detection, token audit, batch safety checks. Powered by GoPlus Security (https://gopluslabs.io)"},
             {"name": "Signals", "description": "Alpha signals: momentum (RSI/MACD/Bollinger/Stochastic/VWAP), whale accumulation, volume anomalies"},
-            {"name": "Alerts", "description": "Webhook alerts for whale movements"},
+            {"name": "Alerts", "description": "Webhook alerts for transfers of major exchange wallets"},
             {"name": "News", "description": "Aggregated crypto news from top sources"},
             {"name": "Root", "description": "API root with endpoint index"},
             {"name": "Widget", "description": "Embeddable crypto widgets for websites"},
@@ -137,7 +137,7 @@ def create_app() -> FastAPI:
                 "trending": "/v1/market/trending",
                 "global": "/v1/market/global",
                 "price_history": "/v1/market/history?coin_id=bitcoin&days=30",
-                "correlation": "/v1/market/correlation?ids=bitcoin,ethereum,s&p500",
+                "correlation": "/v1/market/correlation?ids=bitcoin,ethereum,solana",
                 "fear_greed": "/v1/market/fear-greed",
                 "whale_txs": "/v1/whales/eth",
                 "gas": "/v1/whales/gas",

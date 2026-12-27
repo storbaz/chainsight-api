@@ -89,7 +89,7 @@ async def get_whale_transactions(
     min_value: Annotated[float, Field(description="Minimum amount in the chain's native coin (e.g. ETH, BTC)", ge=1)] = 100,
     limit: Annotated[int, Field(description="Number of transactions (1-100)", ge=1, le=100)] = 20,
 ) -> list[dict]:
-    """Get recent large transfers of major exchange wallets on a chain."""
+    """Get the largest recent transfers on a chain. `label` names the exchange when one of its wallets takes part."""
     return await _get(f"/v1/whales/chain/{chain}", min_value=min_value, limit=limit)
 
 

@@ -449,15 +449,10 @@ class MarketService:
             return cache[key]
 
         all_series: dict[str, list[float]] = {}
-        sources = dict(CREDIT)
 
         for cid in coin_ids:
-            if cid.lower() in ("s&p500", "sp500", "spy", "^gspc"):
-                all_series[cid] = await self._fetch_sp500_prices(days)
-                sources["source"] = "CoinLore (crypto), Yahoo Finance (S&P 500)"
-            else:
-                history = await self.get_price_history(cid, days)
-                all_series[cid] = [p["price"] for p in history.get("prices", [])]
+            history = await self.get_price_history(cid, days)
+            all_series[cid] = [p["price"] for p in history.get("prices", [])]
 
         min_len = min((len(v) for v in all_series.values()), default=0)
         if min_len < 3:
@@ -492,26 +487,11 @@ class MarketService:
             "data_points": n,
             "correlation_matrix": matrix,
             "avg_daily_return_pct": avg_returns,
-            **sources,
+            **CREDIT,
         }
         cache[key] = result
         stale_cache[key] = result
         return result
-
-    async def _fetch_sp500_prices(self, days: int) -> list[float]:
-        try:
-            period2 = int(time.time())
-            period1 = period2 - (days * 86400)
-            resp = await http_client.get(
-                "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC",
-                params={"period1": period1, "period2": period2, "interval": "1d"},
-                headers={"User-Agent": "Mozilla/5.0"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            return data["chart"]["result"][0]["indicators"]["quote"][0]["close"]
-        except Exception:
-            return []
 
     @staticmethod
     def _pearson(x: list[float], y: list[float]) -> float:

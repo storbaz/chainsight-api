@@ -1,7 +1,18 @@
-from fastapi import APIRouter, Query, HTTPException
-from app.services.forex_service import forex_service
+import httpx
+from fastapi import APIRouter, HTTPException, Query
 
-router = APIRouter(prefix="/forex", tags=["Forex & Markets"])
+from app.services.forex_service import ForexError, forex_service
+
+router = APIRouter(prefix="/forex", tags=["Forex"])
+
+
+async def _answer(call):
+    try:
+        return await call
+    except ForexError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail="Exchange rates are temporarily unavailable") from e
 
 
 @router.get("/rates")
@@ -15,38 +26,34 @@ async def get_rates(
 
 @router.get("/pairs")
 async def get_pairs_overview():
-    """Get overview of all supported forex pairs, stocks, and commodities with current prices."""
-    return await forex_service.get_pairs_overview()
+    """Get the 13 major currency pairs with their latest ECB rate and the change from the previous one."""
+    return await _answer(forex_service.get_pairs_overview())
 
 
 @router.get("/history")
 async def get_pair_history(
-    symbol: str = Query(..., description="Pair symbol: forex (EUR/USD), stock (AAPL), commodity (GC=F)"),
+    symbol: str = Query(..., description="Currency pair (e.g. EUR/USD). Any pair of currencies published by the ECB"),
     range: str = Query("1mo", description="Time range: 1d, 5d, 1mo, 3mo, 6mo, 1y, 5y"),
-    interval: str = Query("1d", description="Candle interval: 1d, 1wk, 1mo"),
+    interval: str = Query("1d", description="Interval: 1d, 1wk, 1mo"),
 ):
-    """Get historical OHLCV data for forex, stocks, or commodities via Yahoo Finance."""
-    result = await forex_service.get_pair_history(symbol=symbol, range_=range, interval=interval)
-    if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
-    return result
+    """Get historical closing rates of a currency pair. The ECB publishes one rate per working day."""
+    return await _answer(forex_service.get_pair_history(symbol=symbol, range_=range, interval=interval))
 
 
 @router.get("/overview")
 async def get_market_overview():
-    """Get combined overview: top forex rates, stocks, and commodities with 24h change."""
-    return await forex_service.get_market_overview()
+    """Get a compact list of the major currency pairs with their latest change."""
+    return await _answer(forex_service.get_market_overview())
 
 
 @router.get("/search")
-async def search_pairs(query: str = Query(..., min_length=1, description="Search query (e.g. 'EUR', 'AAPL')")):
-    """Search forex pairs, stocks, or commodities by symbol or name."""
+async def search_pairs(query: str = Query(..., min_length=1, description="Search query (e.g. 'EUR')")):
+    """Search the major currency pairs by currency."""
     return await forex_service.search_pairs(query=query)
 
 
 @router.get("/major")
 async def get_major_forex():
     """Get only the 13 major forex pairs (EUR/USD, GBP/USD, USD/JPY, etc.)."""
-    result = await forex_service.get_pairs_overview()
-    forex_only = [p for p in result.get("pairs", []) if p.get("type") == "forex"]
-    return {"pairs": forex_only, "total": len(forex_only)}
+    result = await _answer(forex_service.get_pairs_overview())
+    return {"pairs": result["pairs"], "total": result["total"]}

@@ -173,7 +173,7 @@
 <section class="hero">
     <div class="badge">Free tier available</div>
     <h1>ChainSight API</h1>
-    <p>Unified Crypto Intelligence — Prices, Whale Tracking, Honeypot Detection, Alpha Signals, Forex & Stocks, and Embeddable Widgets.</p>
+    <p>Unified Crypto Intelligence — Prices, Whale Tracking, Honeypot Detection, Alpha Signals, Exchange Rates, and Embeddable Widgets.</p>
     <a href="https://rapidapi.com/storbaz/api/chainsight" class="cta">Try Free on RapidAPI</a>
 </section>
 
@@ -188,7 +188,7 @@
         <div class="card">
             <div class="icon">🐋</div>
             <h3>Whale Tracking</h3>
-            <p>Monitor large ETH/SOL/BNB transactions. Track smart money across 8 chains.</p>
+            <p>See the largest recent transfers on Ethereum, Polygon, Avalanche, BNB Chain and more, with major exchange wallets labelled.</p>
         </div>
         <div class="card">
             <div class="icon">🛡️</div>
@@ -222,13 +222,13 @@
         </div>
         <div class="card">
             <div class="icon">💱</div>
-            <h3>Forex & Stocks</h3>
-            <p>13 major currency pairs, S&P 500, NASDAQ, gold, oil. ECB rates + Yahoo Finance historical data.</p>
+            <h3>Exchange Rates</h3>
+            <p>13 major currency pairs and up to 5 years of history, with the rates published by the European Central Bank.</p>
         </div>
         <div class="card">
             <div class="icon">₿</div>
             <h3>Bitcoin Monitoring</h3>
-            <p>Real-time BTC price, mempool data, and whale transfers via Blockstream API.</p>
+            <p>Real-time BTC price, mempool data, and whale transfers.</p>
         </div>
     </div>
 </section>
@@ -369,26 +369,26 @@ GET /v1/market/top?limit=10
     </div>
 
     <div class="endpoint-group">
-        <h3>💱 Forex & Markets</h3>
+        <h3>💱 Exchange Rates</h3>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/forex/rates</span></div>
             <div class="desc">EUR/USD, GBP/JPY, 13 major pairs (ECB rates)</div>
         </div>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/forex/pairs</span></div>
-            <div class="desc">All available pairs: forex, stocks, commodities</div>
+            <div class="desc">Major pairs with their latest change</div>
         </div>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/forex/history</span></div>
-            <div class="desc">Historical OHLC data via Yahoo Finance</div>
+            <div class="desc">Historical daily, weekly or monthly rates</div>
         </div>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/forex/overview</span></div>
-            <div class="desc">Full market overview: forex + stocks + commodities</div>
+            <div class="desc">Compact list of major pairs</div>
         </div>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/forex/search</span></div>
-            <div class="desc">Search any symbol across all asset classes</div>
+            <div class="desc">Search pairs by currency</div>
         </div>
     </div>
 
@@ -396,7 +396,7 @@ GET /v1/market/top?limit=10
         <h3>₿ Bitcoin</h3>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/whales/chain/bitcoin</span></div>
-            <div class="desc">BTC whale transfers via Blockstream API</div>
+            <div class="desc">BTC whale transfers</div>
         </div>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/whales/chains</span></div>
@@ -454,7 +454,7 @@ GET /v1/market/top?limit=10
 </section>
 
 <footer>
-    <p>ChainSight API &copy; 2026 | Market data provided by <a href="https://www.coinlore.com" target="_blank" rel="noopener" style="color:#00d4aa">CoinLore</a>. Token security powered by <a href="https://gopluslabs.io" target="_blank" rel="noopener" style="color:#00d4aa">GoPlus Security</a>. Other data from Etherscan, Alternative.me</p>
+    <p>ChainSight API &copy; 2026 | Market data provided by <a href="https://www.coinlore.com" target="_blank" rel="noopener" style="color:#00d4aa">CoinLore</a>. Token security powered by <a href="https://gopluslabs.io" target="_blank" rel="noopener" style="color:#00d4aa">GoPlus Security</a>. Exchange rates from the European Central Bank. Fear &amp; Greed Index by Alternative.me</p>
 </footer>
 
 </body>

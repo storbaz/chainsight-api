@@ -72,7 +72,7 @@ def feed(monkeypatch):
 
 
 def tx(hash_, value=500, symbol="ETH", age=-5):
-    return {"hash": hash_, "value": value, "token_symbol": symbol, "timestamp": str(int(time.time()) - age)}
+    return {"hash": hash_, "label": "Binance", "value": value, "token_symbol": symbol, "timestamp": str(int(time.time()) - age)}
 
 
 async def create(client, headers=ALICE, **body):
@@ -161,7 +161,7 @@ async def test_only_new_matching_transactions_are_sent(client, hooks, feed):
     await create(client, chain="bitcoin", threshold=1)
     feed["ethereum"] = [
         tx("ok"), tx("ok"), tx("small", value=99), tx("token", symbol="USDT"), tx("before-alert", age=3600),
-        {**tx("unconfirmed"), "timestamp": "None"},
+        {**tx("unconfirmed"), "timestamp": "None"}, {**tx("unknown-wallet"), "label": ""},
     ]
     feed["bitcoin"] = [tx("btc", value=2, symbol="BTC")]
     assert await alert_service.check_and_trigger() == 2
