@@ -81,7 +81,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         openapi_tags=[
             {"name": "Health", "description": "API health checks"},
-            {"name": "Market", "description": "Real-time prices, trending coins, global stats, fear & greed index"},
+            {"name": "Market", "description": "Real-time prices, top gainers, global stats, fear & greed index"},
             {"name": "DeFi", "description": "DeFi protocols, yields, stablecoins"},
             {"name": "Whales", "description": "On-chain whale transaction tracking across 5 chains, and gas prices"},
             {"name": "Forex", "description": "Forex rates, stocks, commodities via ECB + Yahoo Finance"},

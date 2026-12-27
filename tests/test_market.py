@@ -57,6 +57,8 @@ def coinlore(path, params):
             "coins_count": 15045, "active_markets": 23247, "total_mcap": "1784.5", "total_volume": "39.3",
             "btc_d": "55.6", "eth_d": "10.9", "mcap_change": "0.25",
         }}
+    if path == "movers":
+        return 200, {"data": {"winners": [quote(c, None) | {"price_btc": "0.5"} for c in COINS[1:3]], "losers": []}}
     if path == "search":
         return 200, {"data": [{"id": "90", "symbol": "BTC", "name": "Bitcoin", "nameid": "bitcoin", "rank": 1}]}
     raise AssertionError(path)
@@ -164,6 +166,9 @@ def test_every_response_credits_coinlore(requests):
         assert data or path.startswith("chain"), path
     for path in ("coin/bitcoin", "global", "history?coin_id=bitcoin", "correlation?ids=bitcoin,ethereum&days=7"):
         assert credited(get(f"/v1/market/{path}")), path
+    trending = get("/v1/market/trending")["trending"]
+    assert [(c["id"], c["score"]) for c in trending] == [("ethereum", 0), ("ripple", 1)]
+    assert all(credited(c) for c in trending)
     compared = get("/v1/market/compare?coin1=bitcoin&coin2=ethereum")
     assert credited(compared["coin1"]) and credited(compared["coin2"])
     assert credited(get("/v1/signals/momentum?coin_id=bitcoin&days=30"))
@@ -204,6 +209,7 @@ async def test_old_data_is_kept_when_coinlore_is_busy(service, monkeypatch):
     assert await service.get_coins_bulk(["bitcoin"]) == []
     assert await service.search_coins("bitc") == []
     assert await service.get_global_data() == {}
+    assert await service.get_trending() == {"trending": []}
     assert (await service.get_coin_detail("bitcoin"))["error"] == "unavailable"
 
 

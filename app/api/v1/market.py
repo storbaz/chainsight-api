@@ -64,7 +64,11 @@ async def compare_coins(
 
 @router.get("/trending")
 async def get_trending():
-    """Get trending coins in the last 24 hours (by search volume)."""
+    """Get trending coins: the 20 that rose most in the last 24 hours, in US dollars.
+
+    Very small or thinly traded coins are left out.
+
+    Market data provided by [CoinLore](https://www.coinlore.com)."""
     return await market_service.get_trending()
 
 

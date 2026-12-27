@@ -325,30 +325,29 @@ class MarketService:
         }
 
     async def get_trending(self) -> dict:
+        """The coins that rose most in 24 hours: CoinLore does not know which are searched most."""
         key = "trending"
         if key in cache:
             return cache[key]
         try:
-            resp = await http_client.get(f"{settings.COINGECKO_BASE_URL}/search/trending")
-            resp.raise_for_status()
-            data = resp.json()
-            coins = data.get("coins", [])
-            result = {
+            body = await self._coinlore("movers", sort="24h")
+            return self._save(key, {
                 "trending": [
                     {
-                        "id": c.get("item", {}).get("id"),
-                        "name": c.get("item", {}).get("name"),
-                        "symbol": c.get("item", {}).get("symbol"),
-                        "market_cap_rank": c.get("item", {}).get("market_cap_rank"),
-                        "price_btc": c.get("item", {}).get("price_btc"),
-                        "score": c.get("item", {}).get("score"),
+                        "id": c["nameid"],
+                        "name": c["name"],
+                        "symbol": c["symbol"],
+                        "market_cap_rank": c["rank"],
+                        "current_price": _number(c["price_usd"]),
+                        "price_btc": _number(c["price_btc"]),
+                        "price_change_percentage_24h": _number(c["percent_change_24h"]),
+                        "total_volume": _number(c["volume_24h_usd"]),
+                        "score": position,
+                        **CREDIT,
                     }
-                    for c in coins
+                    for position, c in enumerate(body["data"]["winners"])
                 ]
-            }
-            cache[key] = result
-            stale_cache[key] = result
-            return result
+            })
         except Exception:
             return stale_cache.get(key, {"trending": []})
 
