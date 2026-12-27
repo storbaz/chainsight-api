@@ -78,8 +78,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/feargreed — Fear & Greed Index\n"
         "/overview — Gold, forex, stocks & crypto\n"
         "/search query — Search coins\n\n"
-        "<b>DeFi & Security:</b>\n"
-        "/defi — Top DeFi protocols\n"
+        "<b>Security:</b>\n"
         "/gas — Gas prices (all chains)\n"
         "/honeypot address — Check token safety\n\n"
         "<b>Forex & Commodities:</b>\n"
@@ -171,18 +170,6 @@ async def feargreed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-async def defi(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    data = await _get("/v1/defi/protocols", {"limit": 5})
-    if not data:
-        await update.message.reply_text("Error. Try again.")
-        return
-    lines = ["💰 <b>Top DeFi Protocols</b>\n"]
-    for i, p in enumerate(data, 1):
-        tvl = p.get("tvl", 0) or 0
-        lines.append(f"{i}. <b>{p['name']}</b> — ${tvl/1e9:.2f}B TVL")
-    await update.message.reply_text("\n".join(lines), parse_mode="HTML")
-
-
 async def gas(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = await _get("/v1/whales/gas")
     if not data:
@@ -261,6 +248,7 @@ async def honeypot(update: Update, context: ContextTypes.DEFAULT_TYPE):
         lines.append("⚠️ Owner can sell")
     if data.get("hidden_owner"):
         lines.append("⚠️ Hidden owner")
+    lines.append('\nPowered by <a href="https://gopluslabs.io">GoPlus Security</a>')
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
@@ -533,7 +521,6 @@ application.add_handler(CommandHandler("help", start))
 application.add_handler(CommandHandler("price", price))
 application.add_handler(CommandHandler("top", top))
 application.add_handler(CommandHandler("feargreed", feargreed))
-application.add_handler(CommandHandler("defi", defi))
 application.add_handler(CommandHandler("gas", gas))
 application.add_handler(CommandHandler("gasall", gas_all))
 application.add_handler(CommandHandler("search", search))

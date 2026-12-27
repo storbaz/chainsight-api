@@ -13,7 +13,7 @@ mcp = FastMCP(
     name="chainsight",
     instructions="Crypto intelligence tools. Use get_top_coins for market data, "
                  "get_coin_detail for specific tokens, get_fear_greed_index for sentiment, "
-                 "get_defi_protocols for DeFi TVL, get_whale_transactions for on-chain activity. "
+                 "get_whale_transactions for on-chain activity. "
                  "Market data is provided by CoinLore (https://www.coinlore.com): "
                  "keep that credit when showing it.",
     version="1.0.0",
@@ -81,29 +81,6 @@ async def get_fear_greed_history(
 ) -> list[dict]:
     """Get historical Fear & Greed Index values for trend analysis."""
     return await _get("/v1/market/fear-greed/history", limit=limit)
-
-
-@mcp.tool(tags={"crypto", "defi", "tvl"}, annotations=READ_ONLY)
-async def get_defi_protocols(
-    limit: Annotated[int, Field(description="Number of protocols (1-100)", ge=1, le=100)] = 20,
-) -> list[dict]:
-    """Get top DeFi protocols ranked by Total Value Locked (TVL)."""
-    return await _get("/v1/defi/protocols", limit=limit)
-
-
-@mcp.tool(tags={"crypto", "defi", "yields"}, annotations=READ_ONLY)
-async def get_defi_yields(
-    chain: Annotated[str | None, Field(description="Filter by chain (Ethereum, Arbitrum, etc.)")] = None,
-    limit: Annotated[int, Field(description="Number of pools (1-100)", ge=1, le=100)] = 20,
-) -> list[dict]:
-    """Get the largest DeFi yield pools across chains with APY and TVL data."""
-    return await _get("/v1/defi/yields", chain=chain, limit=limit)
-
-
-@mcp.tool(tags={"crypto", "defi", "stablecoins"}, annotations=READ_ONLY)
-async def get_stablecoins() -> list[dict]:
-    """Get top stablecoins ranked by circulating supply with chain distribution."""
-    return await _get("/v1/defi/stablecoins")
 
 
 @mcp.tool(tags={"crypto", "whales"}, annotations=READ_ONLY)

@@ -82,6 +82,14 @@ def requests(monkeypatch):
 
     class FakeClient:
         async def get(self, url, params=None, **kwargs):
+            if url.startswith("https://api.frankfurter.dev/v1/"):
+                currency = params["symbols"]
+                rates = {"2026-12-10": 0.5, "2026-12-24": 0.25}
+                return httpx.Response(
+                    404 if currency == "GEL" else 200,
+                    json={"rates": {day: {currency: rate} for day, rate in rates.items()}},
+                    request=httpx.Request("GET", url),
+                )
             assert url.startswith("https://api.coinlore.net/api/v2/"), url
             path = url.removeprefix("https://api.coinlore.net/api/v2/").strip("/")
             made.append(path)
@@ -149,6 +157,25 @@ async def test_history_runs_from_oldest_to_the_current_price(service):
     assert timestamps[0] == 1798070400
 
 
+@pytest.mark.anyio
+async def test_history_is_converted_with_the_rate_of_each_day(service):
+    history = await service.get_price_history("bitcoin", 3, "EUR")
+    # Closes of 24, 25 and 26 December: 28, 27 and 26 dollars; the last price comes in euros.
+    assert [p["price"] for p in history["prices"]] == [7, 6.75, 6.5, 50]
+    assert history["currency"] == "eur"
+    assert "European Central Bank" in history["exchange_rates"]
+    longer = await service.get_price_history("bitcoin", 5, "eur")
+    assert [p["price"] for p in longer["prices"]][:2] == [15, 14.5]
+
+
+@pytest.mark.anyio
+async def test_trending_in_another_currency(service):
+    usd, eur = await service.get_trending(), await service.get_trending("EUR")
+    assert [c["current_price"] for c in usd["trending"]] == [10, 2]
+    assert [c["current_price"] for c in eur["trending"]] == [5, 1]
+    assert eur["currency"] == "eur"
+
+
 def test_every_response_credits_coinlore(requests):
     def credited(record):
         return CREDIT.items() <= record.items()
@@ -186,8 +213,11 @@ def test_widgets_and_docs_credit_coinlore(requests):
 
 def test_unsupported_currency_is_explained(requests):
     client = TestClient(app)
-    for path in ("top?", "coin/bitcoin?", "coins?ids=bitcoin&", "compare?coin1=bitcoin&coin2=ethereum&"):
+    for path in ("top?", "coin/bitcoin?", "coins?ids=bitcoin&", "compare?coin1=bitcoin&coin2=ethereum&", "trending?",
+                 "history?coin_id=bitcoin&"):
         assert client.get(f"/v1/market/{path}currency=xyz").status_code == 400, path
+    # Known to CoinLore but without a daily European Central Bank rate.
+    assert client.get("/v1/market/history?coin_id=bitcoin&currency=gel").status_code == 400
 
 
 @pytest.mark.anyio

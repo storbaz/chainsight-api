@@ -63,13 +63,13 @@ async def compare_coins(
 
 
 @router.get("/trending")
-async def get_trending():
-    """Get trending coins: the 20 that rose most in the last 24 hours, in US dollars.
+async def get_trending(currency: str = Query("usd", description="Fiat currency")):
+    """Get trending coins: the 20 that rose most in the last 24 hours.
 
     Very small or thinly traded coins are left out.
 
     Market data provided by [CoinLore](https://www.coinlore.com)."""
-    return await market_service.get_trending()
+    return await market_service.get_trending(currency=currency)
 
 
 @router.get("/global")
@@ -92,11 +92,15 @@ async def search_coins(query: str = Query(..., min_length=1, description="Search
 async def get_price_history(
     coin_id: str = Query(..., description="Coin ID (e.g. 'bitcoin')"),
     days: int = Query(30, ge=1, le=365, description="Number of days of price history"),
+    currency: str = Query("usd", description="Fiat currency (usd, eur, gbp, jpy and about 25 more with a daily European Central Bank rate)"),
 ):
-    """Get historical daily prices for a coin, in US dollars (used for charts and analysis).
+    """Get historical daily prices for a coin (used for charts and analysis).
+
+    Currencies other than the US dollar are converted with the daily reference rates of the
+    European Central Bank, which are free on its website.
 
     Market data provided by [CoinLore](https://www.coinlore.com)."""
-    result = await market_service.get_price_history(coin_id=coin_id, days=days)
+    result = await market_service.get_price_history(coin_id=coin_id, days=days, currency=currency)
     if "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])
     return result

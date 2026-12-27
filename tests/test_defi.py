@@ -1,7 +1,9 @@
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from app.services import defi_service as defi_module
+from app.main import app
 from app.services.defi_service import DeFiService
 
 
@@ -27,3 +29,11 @@ async def test_yields_filter_by_chain_and_keep_the_largest(monkeypatch):
     assert (await service.get_yields(chain="base"))[0]["apyPct7d"] == 2
     assert len(await service.get_yields(limit=100)) == 100
     assert requests == ["https://yields.llama.fi/pools"]
+
+
+@pytest.mark.parametrize("path", ["protocols", "protocols/aave", "yields", "stablecoins"])
+def test_defi_is_paused_without_calling_the_provider(monkeypatch, path):
+    monkeypatch.setattr(defi_module, "http_client", None)
+    client = TestClient(app)
+    assert client.get(f"/v1/defi/{path}").status_code == 503
+    assert "/defi/" not in client.get("/openapi.json").text

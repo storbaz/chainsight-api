@@ -2,7 +2,8 @@ import asyncio
 import logging
 import math
 import time
-from datetime import datetime
+from bisect import bisect_right
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from cachetools import TTLCache
@@ -18,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 # CoinLore authorised this use on condition that every record carries the credit.
 CREDIT = {"source": "CoinLore", "source_url": "https://www.coinlore.com"}
+
+ECB_NOTE = "Converted from US dollars with the daily reference rates of the European Central Bank, free at ecb.europa.eu"
 
 # CoinLore asks for about one request per second; short bursts are fine.
 SECONDS_PER_REQUEST = 1.0
@@ -324,43 +327,82 @@ class MarketService:
             **CREDIT,
         }
 
-    async def get_trending(self) -> dict:
+    async def get_trending(self, currency: str = "usd") -> dict:
         """The coins that rose most in 24 hours: CoinLore does not know which are searched most."""
-        key = "trending"
+        currency = currency.lower()
+        key = f"trending_{currency}"
         if key in cache:
             return cache[key]
         try:
-            body = await self._coinlore("movers", sort="24h")
+            winners = (await self._coinlore("movers", sort="24h"))["data"]["winners"]
+            quotes = {q["id"]: q for q in await self._load_quotes(
+                "ticker", currency, id=",".join(c["id"] for c in winners)
+            )}
             return self._save(key, {
+                "currency": currency,
                 "trending": [
                     {
                         "id": c["nameid"],
                         "name": c["name"],
                         "symbol": c["symbol"],
                         "market_cap_rank": c["rank"],
-                        "current_price": _number(c["price_usd"]),
+                        "current_price": quotes[c["nameid"]]["current_price"],
                         "price_btc": _number(c["price_btc"]),
                         "price_change_percentage_24h": _number(c["percent_change_24h"]),
-                        "total_volume": _number(c["volume_24h_usd"]),
+                        "total_volume": quotes[c["nameid"]]["total_volume"],
                         "score": position,
                         **CREDIT,
                     }
-                    for position, c in enumerate(body["data"]["winners"])
-                ]
+                    for position, c in enumerate(winners)
+                    if c["nameid"] in quotes
+                ],
             })
+        except UnsupportedCurrency:
+            raise
         except Exception:
             return stale_cache.get(key, {"trending": []})
 
-    async def get_price_history(self, coin_id: str, days: int = 30) -> dict:
-        """Daily closes in dollars, the only currency CoinLore keeps, ending with the current price."""
-        key = f"history_{coin_id}_{days}"
+    async def _daily_rates(self, currency: str, days: int) -> tuple[list[str], list[float]]:
+        """ECB reference rates per dollar: the dates that have one, in order, and their rates."""
+        key = ("rates", currency, days)
+        if key not in daily_cache:
+            # A few days more, so that a history starting on a weekend or holiday has a rate.
+            start = datetime.now(timezone.utc).date() - timedelta(days=days + 10)
+            resp = await http_client.get(
+                f"{settings.ECB_RATES_BASE_URL}/{start}..", params={"base": "USD", "symbols": currency.upper()}
+            )
+            if resp.status_code == 404:
+                raise UnsupportedCurrency(currency)
+            resp.raise_for_status()
+            rates = sorted(resp.json()["rates"].items())
+            daily_cache[key] = [day for day, _ in rates], [rate[currency.upper()] for _, rate in rates]
+        return daily_cache[key]
+
+    async def _convert(self, candles: list[tuple], currency: str, days: int) -> list[tuple]:
+        """Dollars to another currency with the rate of each day, or the last one before it."""
+        dates, rates = await self._daily_rates(currency, days)
+        converted = []
+        for timestamp, close, volume in candles:
+            day = datetime.fromtimestamp(timestamp, timezone.utc).date().isoformat()
+            rate = rates[max(bisect_right(dates, day) - 1, 0)]
+            converted.append((timestamp, close * rate, None if volume is None else volume * rate))
+        return converted
+
+    async def get_price_history(self, coin_id: str, days: int = 30, currency: str = "usd") -> dict:
+        """Daily closes ending with the current price. CoinLore only keeps them in dollars."""
+        currency = currency.lower()
+        key = f"history_{coin_id}_{days}_{currency}"
         if key in cache:
             return cache[key]
         try:
-            quote = (await self._quotes([coin_id], "usd")).get(coin_id)
+            quote = (await self._quotes([coin_id], currency)).get(coin_id)
             if not quote:
                 return {"error": "Coin not found. Try coin_id like 'bitcoin' or 'ethereum'."}
             candles = await self._candles(await self._find_id(coin_id), days)
+            if currency != "usd":
+                candles = await self._convert(candles, currency, days)
+        except UnsupportedCurrency:
+            raise
         except Exception:
             return stale_cache.get(key, {"error": "Price history is temporarily unavailable."})
 
@@ -373,9 +415,10 @@ class MarketService:
         values = [p["price"] for p in prices]
         return self._save(key, {
             "coin_id": coin_id,
-            "currency": "usd",
+            "currency": currency,
             "days": days,
             **CREDIT,
+            **({} if currency == "usd" else {"exchange_rates": ECB_NOTE}),
             "prices": prices,
             "market_caps": [],
             "volumes": volumes,

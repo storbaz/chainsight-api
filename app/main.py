@@ -46,20 +46,20 @@ def create_app() -> FastAPI:
         version=settings.APP_VERSION,
         description=(
             "# ChainSight API — Unified Crypto Intelligence\n\n"
-            "**30+ endpoints** for real-time crypto prices, on-chain whale tracking, DeFi analytics, "
+            "**30+ endpoints** for real-time crypto prices, on-chain whale tracking, "
             "security checks (honeypot), forex/stocks, and alpha signals.\n\n"
             "Market data provided by [CoinLore](https://www.coinlore.com). "
-            "Please keep this credit wherever you show the data publicly.\n\n"
+            "Token security checks powered by [GoPlus Security](https://gopluslabs.io). "
+            "Please keep these credits wherever you show the data publicly.\n\n"
             "---\n\n"
             "## Quick Start\n"
-            "1. **Market data** — `/v1/market/top`, `/v1/market/coin/{id}`, `/v1/defi/protocols`, `/v1/whales/eth`\n"
+            "1. **Market data** — `/v1/market/top`, `/v1/market/coin/{id}`, `/v1/whales/eth`\n"
             "2. **Security & signals** — `/v1/security/honeypot/{address}`, `/v1/signals/momentum`, `/v1/signals/whale-accumulation`\n\n"
             "---\n\n"
             "## Endpoints by Category\n"
             "| Category | Endpoints |\n"
             "| --- | --- |\n"
             "| Market | `/v1/market/top`, `/coin/{id}`, `/coins`, `/compare`, `/trending`, `/global`, `/history`, `/correlation`, `/fear-greed`, `/news` |\n"
-            "| DeFi | `/v1/defi/protocols`, `/yields`, `/stablecoins` |\n"
             "| Whales | `/v1/whales/eth`, `/chain/{chain}`, `/gas`, `/chains` |\n"
             "| Forex | `/v1/forex/rates`, `/pairs`, `/history`, `/overview`, `/search`, `/major` |\n"
             "| Security | `/v1/security/honeypot/{address}`, `/token/{address}`, `/batch-check` |\n"
@@ -82,10 +82,9 @@ def create_app() -> FastAPI:
         openapi_tags=[
             {"name": "Health", "description": "API health checks"},
             {"name": "Market", "description": "Real-time prices, top gainers, global stats, fear & greed index"},
-            {"name": "DeFi", "description": "DeFi protocols, yields, stablecoins"},
             {"name": "Whales", "description": "On-chain whale transaction tracking across 5 chains, and gas prices"},
             {"name": "Forex", "description": "Forex rates, stocks, commodities via ECB + Yahoo Finance"},
-            {"name": "Security", "description": "Honeypot detection, token audit, batch safety checks"},
+            {"name": "Security", "description": "Honeypot detection, token audit, batch safety checks. Powered by GoPlus Security (https://gopluslabs.io)"},
             {"name": "Signals", "description": "Alpha signals: momentum (RSI/MACD/Bollinger/Stochastic/VWAP), whale accumulation, volume anomalies"},
             {"name": "Alerts", "description": "Webhook alerts for whale movements"},
             {"name": "News", "description": "Aggregated crypto news from top sources"},
@@ -140,9 +139,6 @@ def create_app() -> FastAPI:
                 "price_history": "/v1/market/history?coin_id=bitcoin&days=30",
                 "correlation": "/v1/market/correlation?ids=bitcoin,ethereum,s&p500",
                 "fear_greed": "/v1/market/fear-greed",
-                "defi_protocols": "/v1/defi/protocols",
-                "defi_yields": "/v1/defi/yields",
-                "stablecoins": "/v1/defi/stablecoins",
                 "whale_txs": "/v1/whales/eth",
                 "gas": "/v1/whales/gas",
                 "webhook_alerts": "/v1/alerts/webhook",
@@ -219,6 +215,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 <div><code style="color:#00d4aa">data-accent</code> — hex color (e.g. #00d4aa, #ff9f43)</div>
 <div><code style="color:#00d4aa">data-label</code> — custom brand name</div>
 <div><code style="color:#00d4aa">data-coins</code> — number of coins to show (card/ticker)</div>
+<div><code style="color:#00d4aa">data-currency</code> — currency of the prices (usd, eur, gbp, jpy...; usd by default)</div>
 <div><code style="color:#00d4aa">data-target</code> — DOM element ID to render into</div>
 </div>
 </section>
@@ -237,6 +234,8 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   var theme=s.getAttribute("data-theme")||"dark";
   var accent=s.getAttribute("data-accent")||"#00d4aa";
   var label=s.getAttribute("data-label")||"ChainSight";
+  var currency=(s.getAttribute("data-currency")||"usd").toLowerCase();
+  function money(v,o){o=o||{maximumFractionDigits:v>=1?2:8};o.style="currency";o.currency=currency.toUpperCase();try{return v.toLocaleString(undefined,o)}catch(e){return v.toLocaleString()+" "+currency.toUpperCase()}}
   var apiKey=s.getAttribute("data-api-key")||"";
   var API="https://chainsight-api.onrender.com";
   var host=s.getAttribute("data-target")?document.getElementById(s.getAttribute("data-target")):null;
@@ -261,8 +260,8 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 
   if(type==="ticker"){
     host.innerHTML='<style>#cs-tk{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:8px 16px;border-radius:6px;overflow:hidden;white-space:nowrap;font-size:13px;display:flex;gap:24px;align-items:center;border:1px solid '+border+'}#cs-tk .cs{font-weight:700}#cs-tk .cv{margin-left:4px}#cs-tk .cc{font-size:11px;margin-left:4px}#cs-tk .up{color:'+accent+'}#cs-tk .dn{color:#ff4757}#cs-tk .lb{font-size:10px;color:'+sub+';margin-right:8px;text-transform:uppercase;letter-spacing:1px}</style><div id="cs-tk"><span class="lb">'+label+'</span></div>';
-    fetch(API+"/v1/market/top?limit="+coins).then(function(r){return r.json()}).then(function(d){
-      document.getElementById("cs-tk").innerHTML='<span class="lb">'+label+'</span>'+d.map(function(c){var ch=c.price_change_percentage_24h||0;return'<span><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cv">$'+c.current_price.toLocaleString()+'</span><span class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</span></span>'}).join('<span style="color:'+border+'">|</span>')+'<span style="font-size:10px;color:'+sub+'">'+credit+'</span>'+ftHtml;
+    fetch(API+"/v1/market/top?limit="+coins+"&currency="+currency).then(function(r){return r.json()}).then(function(d){
+      document.getElementById("cs-tk").innerHTML='<span class="lb">'+label+'</span>'+d.map(function(c){var ch=c.price_change_percentage_24h||0;return'<span><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cv">'+money(c.current_price)+'</span><span class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</span></span>'}).join('<span style="color:'+border+'">|</span>')+'<span style="font-size:10px;color:'+sub+'">'+credit+'</span>'+ftHtml;
     });
   }
 
@@ -285,11 +284,11 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
     function loadPortfolio(){
       if(!saved.length){document.getElementById("cs-pl").innerHTML='<div style="color:'+sub+';font-size:12px;text-align:center;padding:10px">Add coins above</div>';document.getElementById("cs-pt").textContent="";return;}
       var ids=saved.map(function(x){return x.id}).join(",");
-      fetch(API+"/v1/market/coins?ids="+ids).then(function(r){return r.json()}).then(function(d){
+      fetch(API+"/v1/market/coins?ids="+ids+"&currency="+currency).then(function(r){return r.json()}).then(function(d){
         var total=0;var totalCost=0;
-        var rows=saved.map(function(s,i){var coin=d.find(function(c){return c.id===s.id});if(!coin)return"";var val=(coin.current_price||0)*s.qty;var ch=coin.price_change_percentage_24h||0;total+=val;var cls=ch>=0?"pm":"pl";return'<div class="rw"><span>'+coin.symbol.toUpperCase()+' '+s.qty+' <span class="'+cls+'" style="font-size:10px">('+(ch>=0?"+":"")+ch.toFixed(1)+'%)</span></span><span>$'+val.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'</span></div>'}).join("");
+        var rows=saved.map(function(s,i){var coin=d.find(function(c){return c.id===s.id});if(!coin)return"";var val=(coin.current_price||0)*s.qty;var ch=coin.price_change_percentage_24h||0;total+=val;var cls=ch>=0?"pm":"pl";return'<div class="rw"><span>'+coin.symbol.toUpperCase()+' '+s.qty+' <span class="'+cls+'" style="font-size:10px">('+(ch>=0?"+":"")+ch.toFixed(1)+'%)</span></span><span>'+money(val,{minimumFractionDigits:2,maximumFractionDigits:2})+'</span></div>'}).join("");
         document.getElementById("cs-pl").innerHTML=rows;
-        document.getElementById("cs-pt").textContent="Total: $"+total.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+        document.getElementById("cs-pt").textContent="Total: "+money(total,{minimumFractionDigits:2,maximumFractionDigits:2});
       });
     }
   }
@@ -327,11 +326,11 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   else{
     host.innerHTML='<style>#cs-w{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;margin:0 auto;border:1px solid '+border+'}#cs-w .h{text-align:center;margin-bottom:12px}#cs-w .h h3{font-size:16px;margin:0}#cs-w .h p{font-size:11px;color:'+sub+'}#cs-w .fg{background:'+card+';border-radius:10px;padding:16px;text-align:center;margin-bottom:12px}#cs-w .fg .v{font-size:36px;font-weight:700}#cs-w .fg .l{font-size:12px;color:'+sub+'}#cs-w .cl{display:grid;gap:8px}#cs-w .c{background:'+card+';border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center}#cs-w .ci{display:flex;align-items:center;gap:8px}#cs-w .cs{font-weight:700;font-size:13px}#cs-w .cn{font-size:11px;color:'+sub+'}#cs-w .cp{text-align:right}#cs-w .cv{font-weight:700;font-size:13px}#cs-w .cc{font-size:11px}#cs-w .up{color:'+accent+'}#cs-w .dn{color:#ff4757}#cs-w .ft{text-align:center;margin-top:12px;font-size:10px;color:'+sub+'}#cs-w .ft a{color:'+accent+';text-decoration:none}</style><div id="cs-w"><div class="h"><h3>'+label+'</h3><p>Real-time crypto data</p></div><div class="fg" id="cs-fg"><div class="v">--</div><div class="l">Loading...</div></div><div class="cl" id="cs-coins"></div><div class="ft">'+credit+' &middot; Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank">ChainSight</a></div></div>';
     async function load(){try{
-      var t=await fetch(API+"/v1/market/top?limit="+coins);
+      var t=await fetch(API+"/v1/market/top?limit="+coins+"&currency="+currency);
       var r=await fetch(API+"/v1/market/fear-greed");
       var td=await t.json(),rd=await r.json();
       document.getElementById("cs-fg").innerHTML='<div class="v">'+rd.value+'</div><div class="l">'+rd.classification+'</div>';
-      document.getElementById("cs-coins").innerHTML=td.map(function(c){var ch=c.price_change_percentage_24h||0;return'<div class="c"><div class="ci"><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cn">'+c.name+'</span></div><div class="cp"><div class="cv">$'+c.current_price.toLocaleString()+'</div><div class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</div></div></div>'}).join("");
+      document.getElementById("cs-coins").innerHTML=td.map(function(c){var ch=c.price_change_percentage_24h||0;return'<div class="c"><div class="ci"><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cn">'+c.name+'</span></div><div class="cp"><div class="cv">'+money(c.current_price)+'</div><div class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</div></div></div>'}).join("");
     }catch(e){}}
     load();setInterval(load,60000);
   }

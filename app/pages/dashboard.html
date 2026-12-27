@@ -70,10 +70,6 @@ select:hover,button:hover{border-color:#00d4aa}
     <h3>News</h3>
     <div class="news-list" id="news"><div style="color:#666">Loading...</div></div>
   </div>
-  <div class="card">
-    <h3>Top DeFi Protocols</h3>
-    <div id="defi"><div style="color:#666">Loading...</div></div>
-  </div>
 </div>
 
 <div style="text-align:center;padding:20px;font-size:11px;color:#444">
@@ -85,12 +81,11 @@ const API="https://chainsight-api.onrender.com";
 let chart;
 
 async function init(){
-  const[t,f,g,n,d]=await Promise.all([
+  const[t,f,g,n]=await Promise.all([
     fetch(API+"/v1/market/top?limit=5").then(r=>r.json()),
     fetch(API+"/v1/market/fear-greed").then(r=>r.json()),
     fetch(API+"/v1/whales/gas").then(r=>r.json()),
     fetch(API+"/v1/market/news?limit=5").then(r=>r.json()),
-    fetch(API+"/v1/defi/protocols?limit=5").then(r=>r.json()),
   ]);
 
   const btc=t.find(c=>c.symbol==="BTC");
@@ -105,8 +100,6 @@ async function init(){
   document.getElementById("gasSub").textContent=`${g.low||"--"} / ${g.fast||"--"}`;
 
   document.getElementById("news").innerHTML=(n.articles||[]).map(a=>`<div class="news-item"><a href="${a.url}" target="_blank">${a.title}</a><div class="meta">${a.source} ${a.published?"- "+a.published.split("T")[0]:""}</div></div>`).join("");
-
-  document.getElementById("defi").innerHTML=(d||[]).map(p=>`<div style="padding:6px 0;border-bottom:1px solid #222;font-size:13px"><span style="font-weight:700">${p.name}</span><span style="float:right;color:#00d4aa">$${(p.tvl||0).toLocaleString(undefined,{maximumFractionDigits:0})}</span><div style="font-size:10px;color:#666">${p.category||""} ${p.chains?"- "+p.chains.join(", "):""}</div></div>`).join("");
 
   loadChart();
 }

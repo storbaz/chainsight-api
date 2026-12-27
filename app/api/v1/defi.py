@@ -1,7 +1,13 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from app.services.defi_service import defi_service
 
-router = APIRouter(prefix="/defi", tags=["DeFi"])
+
+def paused():
+    """DefiLlama does not allow paid APIs to return its data without written permission."""
+    raise HTTPException(status_code=503, detail="DeFi data is paused while we arrange permission from its provider")
+
+
+router = APIRouter(prefix="/defi", tags=["DeFi"], dependencies=[Depends(paused)], include_in_schema=False)
 
 
 @router.get("/protocols")

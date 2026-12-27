@@ -5,6 +5,7 @@ from app.services.chains import CHAINS
 cache = TTLCache(maxsize=200, ttl=300)
 http_client = httpx.AsyncClient(timeout=15)
 
+CREDIT = {"source": "Powered by GoPlus Security", "source_url": "https://gopluslabs.io"}
 GOPLUS_BASE = "https://api.gopluslabs.io/api/v1"
 
 CHAIN_ID_MAP = {
@@ -135,7 +136,7 @@ class SecurityService:
                     "lp_total_supply": float(result_data.get("lp_total_supply", 0) or 0),
                     "is_true_token": result_data.get("is_true_token") == "1",
                 },
-                "source": "GoPlus Security",
+                **CREDIT,
             }
 
             cache[key] = result
@@ -198,7 +199,7 @@ class SecurityService:
                     }
                     for dex in result_data.get("dex", []) if isinstance(dex, dict)
                 ],
-                "source": "GoPlus Security",
+                **CREDIT,
             }
 
             cache[key] = result

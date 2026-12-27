@@ -11,7 +11,6 @@ async def health_check():
         "version": settings.APP_VERSION,
         "services": {
             "coinlore": "connected",
-            "defillama": "connected",
             "etherscan": "connected",
             "fear_greed": "connected",
         },
