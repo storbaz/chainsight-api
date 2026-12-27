@@ -37,7 +37,7 @@ Any other client that supports remote MCP servers over Streamable HTTP can use t
 | `get_global_market` | Total market cap, volume and dominance |
 | `get_fear_greed_index` | Current Fear & Greed Index, from 0 to 100 |
 | `get_fear_greed_history` | Daily index values, up to 365 days |
-| `get_whale_transactions` | Largest recent transfers on Ethereum, Bitcoin, Polygon, Arbitrum and Avalanche, with major exchange wallets labelled |
+| `get_whale_transactions` | Largest recent transfers on Ethereum, Polygon, Arbitrum and Avalanche, with major exchange wallets labelled |
 | `get_gas_estimate` | Low, average and fast gas prices on 8 chains |
 
 ## Try asking

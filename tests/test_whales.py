@@ -2,12 +2,12 @@ import re
 import time
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
+from app.main import app
 from app.services import whale_service as whales_module
 from app.services.chains import ALERT_CHAINS, CHAINS, WHALE_ADDRESSES
 from app.services.whale_service import WhaleService
-
-WALLET = {"address": "wallet", "label": "Binance"}
 
 
 @pytest.fixture
@@ -47,14 +47,6 @@ def node(monkeypatch):
 
 def evm_tx(hash_, ether, sender="0xaa", to="0xbb"):
     return {"hash": hash_, "value": hex(int(ether * 1e18)), "from": sender, "to": to, "gasPrice": "0x1"}
-
-
-def out(address, btc):
-    return {"addr": address, "value": int(btc * 1e8)}
-
-
-def btc_tx(vin, vout):
-    return {"hash": "t", "inputs": [{"prev_out": i} for i in vin], "out": vout, "time": 1, "block_height": 1}
 
 
 @pytest.mark.anyio
@@ -98,26 +90,28 @@ async def test_gas_comes_from_the_tips_of_the_last_blocks(monkeypatch):
 async def test_failed_refresh_keeps_the_last_known_data(monkeypatch):
     service = WhaleService()
 
-    async def nothing():
+    async def nothing(chain):
         return []
 
-    monkeypatch.setattr(service, "_fetch_bitcoin_txs", nothing)
+    monkeypatch.setattr(service, "_fetch_evm_txs", nothing)
     recent = {"hash": "x", "label": "Binance", "timestamp": str(int(time.time()))}
-    whales_module.stale_cache["whales_bitcoin"] = [recent, {"hash": "old", "timestamp": "1"}]
-    assert await service._refresh_txs("bitcoin") == [recent]
-
-
-def test_bitcoin_amount_excludes_the_change():
-    sent = WhaleService._bitcoin_transfer(btc_tx([out("wallet", 100)], [out("client", 2), out("wallet", 98)]), [WALLET, {"address": "idle", "label": "OKX"}])
-    assert (sent["value"], sent["from_address"], sent["to_address"]) == (2, "wallet", "client")
-    received = WhaleService._bitcoin_transfer(btc_tx([out("client", 9)], [out("wallet", 3), out("client", 6)]), [WALLET, {"address": "idle", "label": "OKX"}])
-    assert (received["value"], received["from_address"], received["to_address"]) == (3, "client", "wallet")
+    whales_module.stale_cache["whales_ethereum"] = [recent, {"hash": "old", "timestamp": "1"}]
+    assert await service._refresh_txs("ethereum") == [recent]
 
 
 def test_tracked_wallets_are_well_formed():
     for chain, wallets in WHALE_ADDRESSES.items():
-        addresses = [w["address"].lower() if chain != "bitcoin" else w["address"] for w in wallets]
+        addresses = [w["address"].lower() for w in wallets]
         assert len(addresses) == len(set(addresses))
-        if chain not in ("bitcoin", "solana"):
+        if chain != "solana":
             assert all(re.fullmatch(r"0x[0-9a-f]{40}", a) for a in addresses)
     assert all(c in CHAINS and WHALE_ADDRESSES[c] for c in ALERT_CHAINS)
+
+
+@pytest.mark.anyio
+async def test_bitcoin_transfers_are_paused_everywhere():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.get("/v1/whales/chain/bitcoin")).status_code == 503
+    # Alerts created before the pause find nothing to send.
+    assert not any("hash" in t for t in await WhaleService().get_whale_transactions("bitcoin"))
+    assert "bitcoin" not in ALERT_CHAINS

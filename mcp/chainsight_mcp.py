@@ -27,7 +27,7 @@ CHAINSIGHT_BASE = os.environ.get("CHAINSIGHT_BASE_URL", "https://chainsight-api.
 http_client = httpx.AsyncClient(base_url=CHAINSIGHT_BASE, timeout=TIMEOUT)
 
 
-WhaleChain = Literal["ethereum", "bitcoin", "polygon", "arbitrum", "avalanche"]
+WhaleChain = Literal["ethereum", "polygon", "arbitrum", "avalanche"]
 GasChain = Literal["ethereum", "bitcoin", "bsc", "polygon", "arbitrum", "base", "optimism", "avalanche"]
 
 
@@ -86,7 +86,7 @@ async def get_fear_greed_history(
 @mcp.tool(tags={"crypto", "whales"}, annotations=READ_ONLY)
 async def get_whale_transactions(
     chain: WhaleChain = "ethereum",
-    min_value: Annotated[float, Field(description="Minimum amount in the chain's native coin (e.g. ETH, BTC)", ge=1)] = 100,
+    min_value: Annotated[float, Field(description="Minimum amount in the chain's native coin (e.g. ETH)", ge=1)] = 100,
     limit: Annotated[int, Field(description="Number of transactions (1-100)", ge=1, le=100)] = 20,
 ) -> list[dict]:
     """Get the largest recent transfers on a chain. `label` names the exchange when one of its wallets takes part."""

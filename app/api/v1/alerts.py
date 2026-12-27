@@ -30,7 +30,7 @@ storage = [Depends(require_storage)]
 class CreateAlertRequest(BaseModel):
     webhook_url: str = Field(max_length=2048, description="Public http(s) URL that receives a POST per transaction")
     alert_type: str = Field("whale_transfer", description="Only whale_transfer is supported")
-    threshold: float = Field(100, allow_inf_nan=False, description="Minimum amount in the chain's native coin (e.g. ETH, BTC)")
+    threshold: float = Field(100, allow_inf_nan=False, description="Minimum amount in the chain's native coin (e.g. ETH)")
     chain: str = Field("ethereum", description=f"One of: {', '.join(ALERT_CHAINS)}")
     label: str = Field("", max_length=200)
 

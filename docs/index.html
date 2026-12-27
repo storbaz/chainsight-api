@@ -228,7 +228,7 @@
         <div class="card">
             <div class="icon">₿</div>
             <h3>Bitcoin Monitoring</h3>
-            <p>Real-time BTC price, mempool data, and whale transfers.</p>
+            <p>BTC price, daily history and network fees.</p>
         </div>
     </div>
 </section>
@@ -395,8 +395,8 @@ GET /v1/market/top?limit=10
     <div class="endpoint-group">
         <h3>₿ Bitcoin</h3>
         <div class="endpoint-item">
-            <div><span class="method">GET</span> <span class="path">/v1/whales/chain/bitcoin</span></div>
-            <div class="desc">BTC whale transfers</div>
+            <div><span class="method">GET</span> <span class="path">/v1/whales/gas?chain=bitcoin</span></div>
+            <div class="desc">BTC network fees</div>
         </div>
         <div class="endpoint-item">
             <div><span class="method">GET</span> <span class="path">/v1/whales/chains</span></div>

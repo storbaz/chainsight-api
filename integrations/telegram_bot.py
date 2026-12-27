@@ -19,7 +19,7 @@ COMMON_COINS = [
     "uniswap", "stellar", "cosmos", "monero", "filecoin",
 ]
 COINLORE_CREDIT = "\nData by CoinLore: https://www.coinlore.com"
-VALID_CHAINS = ["ethereum", "bitcoin", "bsc", "solana", "polygon", "arbitrum", "base", "optimism", "avalanche"]
+VALID_CHAINS = ["ethereum", "bsc", "solana", "polygon", "arbitrum", "base", "optimism", "avalanche"]
 
 application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
 api = FastAPI()
@@ -84,7 +84,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "<b>Exchange rates:</b>\n"
         "/forex pair — Forex rate (EUR/USD)\n\n"
         "<b>Whales:</b>\n"
-        "/whales chain — Whale txs (eth/btc/bsc/sol)\n\n"
+        "/whales chain — Whale txs (eth/bsc/sol)\n\n"
         "<b>News:</b>\n"
         "/news — Latest crypto news\n\n"
         "<b>Price Alerts:</b>\n"

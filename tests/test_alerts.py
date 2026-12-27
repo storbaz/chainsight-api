@@ -158,14 +158,14 @@ async def test_alerts_and_deliveries_survive_restart(client, hooks, feed):
 @pytest.mark.anyio
 async def test_only_new_matching_transactions_are_sent(client, hooks, feed):
     await create(client, threshold=100)
-    await create(client, chain="bitcoin", threshold=1)
+    await create(client, chain="avalanche", threshold=1)
     feed["ethereum"] = [
         tx("ok"), tx("ok"), tx("small", value=99), tx("token", symbol="USDT"), tx("before-alert", age=3600),
         {**tx("unconfirmed"), "timestamp": "None"}, {**tx("unknown-wallet"), "label": ""},
     ]
-    feed["bitcoin"] = [tx("btc", value=2, symbol="BTC")]
+    feed["avalanche"] = [tx("avax", value=2, symbol="AVAX")]
     assert await alert_service.check_and_trigger() == 2
-    assert sorted(h for _, h in hooks.sent) == ["btc", "ok"]
+    assert sorted(h for _, h in hooks.sent) == ["avax", "ok"]
     assert await alert_service.check_and_trigger() == 0
 
 

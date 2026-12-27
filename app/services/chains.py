@@ -65,22 +65,9 @@ CHAINS = {
 
 
 # Exchange wallets come from their published reserves, as collected by DefiLlama:
-# https://github.com/DefiLlama/DefiLlama-Adapters (projects/<exchange>, helper/bitcoin-book)
+# https://github.com/DefiLlama/DefiLlama-Adapters (projects/<exchange>)
 # Exchanges rotate them, so a chain that goes quiet probably needs newer ones.
 WHALE_ADDRESSES = {
-    # The first BITCOIN_QUIET_WALLETS move rarely and are requested apart from the busy ones.
-    "bitcoin": [
-        {"address": "1Pzaqw98PeRfyHypfqyEgg5yycJRsENrE7", "label": "Binance"},
-        {"address": "bc1q88zfnu6wjqqpxyaksmc3mcgakwaqt7z68tkw0jx87gdn25fhfkuqy23psm", "label": "OKX"},
-        {"address": "bc1qa3phj5uhnuauk6r62cku6r6fl9rawqx4n6d690", "label": "Deribit"},
-        {"address": "bc1qhp7n555hk5mxlp3pz0347nzah8gazwe7wp5fjj", "label": "Binance"},
-        {"address": "bc1quhruqrghgcca950rvhtrg7cpd7u8k6svpzgzmrjy8xyukacl5lkq0r8l2d", "label": "OKX"},
-        {"address": "1Kr6QSydW9bFQG1mXiPNNu6WpJGmUa9i1g", "label": "Bitfinex"},
-        {"address": "1GrwDkr33gT6LuumniYjKEGjTLhsL5kmqC", "label": "Bybit"},
-        {"address": "1G47mSr3oANXMafVrR8UC4pzV7FEAzo3r9", "label": "Gate.io"},
-        {"address": "1FWQiwK27EnGXb6BiBMRLJvunJQZZPMcGd", "label": "Bitget"},
-        {"address": "bc1qr4dl5wa7kl8yu792dceg9z5knl2gkn220lk7a9", "label": "Crypto.com"},
-    ],
     "ethereum": [
         {"address": "0x00000000219ab540356cBB839Cbe05303d7705Fa", "label": "ETH 2.0 Deposit Contract"},
         {"address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", "label": "Wrapped ETH (WETH)"},
@@ -142,11 +129,9 @@ WHALE_ADDRESSES = {
 }
 
 
-BITCOIN_QUIET_WALLETS = 3
-
 # Alerts get new transfers every 15 minutes at most: the other chains add more blocks than a scan reads,
 # and Solana comes without amounts.
-ALERT_CHAINS = ["bitcoin", "ethereum", "avalanche"]
+ALERT_CHAINS = ["ethereum", "avalanche"]
 
 
 CHAIN_TOKEN_MAP = {
