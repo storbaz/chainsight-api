@@ -1,16 +1,20 @@
 """ChainSight Telegram Bot — Webhook mode for free hosting."""
 
 import os
+import hashlib
 import json
+import secrets
 import asyncio
 import httpx
 from difflib import get_close_matches
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from telegram import Update, Bot, MenuButtonCommands
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
 
 CHAINSIGHT_BASE = os.environ.get("CHAINSIGHT_BASE_URL", "https://chainsight-api.onrender.com")
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
+# Telegram sends it back in every update, so nobody else can pretend to be Telegram.
+WEBHOOK_SECRET = hashlib.sha256(f"webhook:{TELEGRAM_TOKEN}".encode()).hexdigest()
 ALERTS_FILE = "/tmp/price_alerts.json"
 COMMON_COINS = [
     "bitcoin", "ethereum", "tether", "binancecoin", "solana",
@@ -487,13 +491,18 @@ application.add_handler(MessageHandler(~filters.TEXT & ~filters.COMMAND, non_tex
 @api.on_event("startup")
 async def startup():
     await application.initialize()
-    await application.bot.set_webhook(url="https://crypto-insight-bot.onrender.com/webhook")
+    await application.bot.set_webhook(
+        url="https://crypto-insight-bot.onrender.com/webhook", secret_token=WEBHOOK_SECRET
+    )
     asyncio.create_task(check_alerts())
     print("Bot started with webhook")
 
 
 @api.post("/webhook")
 async def webhook(request: Request):
+    received = request.headers.get("x-telegram-bot-api-secret-token", "")
+    if not secrets.compare_digest(received.encode(), WEBHOOK_SECRET.encode()):
+        raise HTTPException(status_code=403)
     data = await request.json()
     update = Update.de_json(data, application.bot)
     await application.process_update(update)
