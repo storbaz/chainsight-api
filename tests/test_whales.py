@@ -1,6 +1,7 @@
 import re
 import time
 
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -115,3 +116,20 @@ async def test_bitcoin_transfers_are_paused_everywhere():
     # Alerts created before the pause find nothing to send.
     assert not any("hash" in t for t in await WhaleService().get_whale_transactions("bitcoin"))
     assert "bitcoin" not in ALERT_CHAINS
+
+
+@pytest.mark.anyio
+async def test_node_answers_are_not_kept_in_memory(monkeypatch):
+    responses = []
+
+    async def body():
+        yield b'{"result": "0x10"}'
+
+    def answer(request):
+        responses.append(httpx.Response(200, content=body()))
+        return responses[-1]
+
+    monkeypatch.setattr(whales_module, "http_client", httpx.AsyncClient(transport=httpx.MockTransport(answer)))
+    assert await WhaleService()._rpc("ethereum", "eth_blockNumber", []) == "0x10"
+    with pytest.raises(httpx.ResponseNotRead):
+        responses[0].content

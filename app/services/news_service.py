@@ -7,22 +7,26 @@ cache = TTLCache(maxsize=50, ttl=1800)
 http_client = httpx.AsyncClient(timeout=10, headers={"User-Agent": "Mozilla/5.0"})
 
 
-RSS_FEEDS = [
-    "https://cointelegraph.com/rss",
-    "https://cryptonews.com/news/feed/",
-    "https://bitcoinmagazine.com/.rss/full/",
-    "https://.coindesk.com/arc/outboundfeeds/rss/",
-]
+RSS_FEEDS = {
+    "cointelegraph": "https://cointelegraph.com/rss",
+    "cryptonews": "https://cryptonews.com/news/feed/",
+    "bitcoinmagazine": "https://bitcoinmagazine.com/.rss/full/",
+    "coindesk": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+}
 
 
 class NewsService:
 
     async def get_crypto_news(self, limit: int = 10, source: str = "all") -> dict:
+        # Only known feeds: fetching a URL sent by the caller would let anyone use the server to reach others.
+        if source != "all" and source not in RSS_FEEDS:
+            return {"error": f"Source '{source}' not supported. Use: {['all', *RSS_FEEDS]}"}
+
         key = f"news_{limit}_{source}"
         if key in cache:
             return cache[key]
 
-        feeds = RSS_FEEDS if source == "all" else [source]
+        feeds = list(RSS_FEEDS.values()) if source == "all" else [RSS_FEEDS[source]]
         articles = []
 
         for feed_url in feeds:

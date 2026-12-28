@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 import logging
 from statistics import StatisticsError, median
@@ -76,11 +77,14 @@ class WhaleService:
             return txs
 
     async def _rpc(self, chain: str, method: str, params: list):
-        resp = await http_client.post(
-            CHAINS[chain]["rpc"], json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1}
-        )
-        resp.raise_for_status()
-        return resp.json()["result"]
+        # Streamed because httpx responses keep their body until the garbage collector runs,
+        # and a scan of whole blocks downloads tens of MB.
+        async with http_client.stream(
+            "POST", CHAINS[chain]["rpc"], json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1}
+        ) as resp:
+            resp.raise_for_status()
+            body = b"".join([chunk async for chunk in resp.aiter_bytes()])
+        return json.loads(body)["result"]
 
     async def _fetch_evm_txs(self, chain: str) -> list[dict]:
         """Transfers of at least one coin in the blocks added since the last scan."""
