@@ -176,12 +176,10 @@ GET /v1/security/honeypot/0xTokenAddress
 ```json
 {{
   "is_honeypot": false,
-  "risk_level": "low",
-  "buy_tax": 0,
-  "sell_tax": 0,
-  "owner_can_sell": true,
-  "hidden_owner": false,
-  "can_take_back_ownership": false
+  "risk_score": 5,
+  "verdict": "SAFE - No major red flags detected",
+  "risk_flags": ["Proxy contract (logic can change)"],
+  "token_data": {{"buy_tax": 0, "sell_tax": 0, "hidden_owner": false}}
 }}
 ```
 
@@ -192,22 +190,16 @@ import httpx
 
 API = "https://chainsight-api.onrender.com"
 
-async def check_token(address: str):
-    resp = await httpx.get(f"{{API}}/v1/security/honeypot/{{address}}")
+def check_token(address: str):
+    resp = httpx.get(f"{{API}}/v1/security/honeypot/{{address}}")
     data = resp.json()
 
-    if data.get("is_honeypot"):
-        print("🚨 HONEYYPOT DETECTED — Do not buy!")
-        return
+    for flag in data["risk_flags"]:
+        print(f"⚠️ {{flag}}")
 
-    risk = data.get("risk_level", "unknown")
-    buy_tax = data.get("buy_tax", 0)
-    sell_tax = data.get("sell_tax", 0)
-
-    if risk == "high" or sell_tax > 10:
-        print(f"⚠️ High risk — Sell tax: {{sell_tax}}%")
-    else:
-        print(f"✅ Looks safe — Risk: {{risk}}")
+    # SAFE, LOW RISK, SUSPICIOUS, DANGER, or UNKNOWN when there is not enough data
+    print(data["verdict"])
+    return data["verdict"].startswith("SAFE")
 ```
 
 ## Red Flags to Watch

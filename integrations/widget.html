@@ -56,6 +56,7 @@
           fetch(`${API}/v1/market/top?limit=5`),
           fetch(`${API}/v1/market/fear-greed`)
         ]);
+        if (!topRes.ok || !fgRes.ok) throw new Error("Not available");
         const top = await topRes.json();
         const fg = await fgRes.json();
 
@@ -87,7 +88,7 @@
     }
 
     load();
-    setInterval(load, 60000);
+    setInterval(load, 300000);
   </script>
 </body>
 </html>

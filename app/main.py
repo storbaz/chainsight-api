@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from app.config import settings
+from app.middleware.direct_limit import DirectLimitMiddleware
 from app.services.market_service import UnsupportedCurrency
 from app.api.v1 import market, defi, whales, health, alerts, news, admin, security, signals, forex, admin_publish
 
@@ -94,6 +95,8 @@ def create_app() -> FastAPI:
         ],
     )
 
+    # Before CORS, which has to wrap it so that browsers can read the 429.
+    app.add_middleware(DirectLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -238,6 +241,10 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
   function money(v,o){o=o||{maximumFractionDigits:v>=1?2:8};o.style="currency";o.currency=currency.toUpperCase();try{return v.toLocaleString(undefined,o)}catch(e){return v.toLocaleString()+" "+currency.toUpperCase()}}
   var apiKey=s.getAttribute("data-api-key")||"";
   var API="https://chainsight-api.onrender.com";
+  // Prices are cached for five minutes in the API: asking more often only spends the visitor's daily limit.
+  var REFRESH=300000;
+  function read(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+  function unavailable(id){return function(){var e=document.getElementById(id);if(e)e.innerHTML='<div style="color:'+sub+';font-size:12px">Not available right now</div>'}}
   var host=s.getAttribute("data-target")?document.getElementById(s.getAttribute("data-target")):null;
   if(!host){host=document.createElement("div");s.parentNode.insertBefore(host,s.nextSibling);}
 
@@ -260,9 +267,9 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
 
   if(type==="ticker"){
     host.innerHTML='<style>#cs-tk{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:8px 16px;border-radius:6px;overflow:hidden;white-space:nowrap;font-size:13px;display:flex;gap:24px;align-items:center;border:1px solid '+border+'}#cs-tk .cs{font-weight:700}#cs-tk .cv{margin-left:4px}#cs-tk .cc{font-size:11px;margin-left:4px}#cs-tk .up{color:'+accent+'}#cs-tk .dn{color:#ff4757}#cs-tk .lb{font-size:10px;color:'+sub+';margin-right:8px;text-transform:uppercase;letter-spacing:1px}</style><div id="cs-tk"><span class="lb">'+label+'</span></div>';
-    fetch(API+"/v1/market/top?limit="+coins+"&currency="+currency).then(function(r){return r.json()}).then(function(d){
+    fetch(API+"/v1/market/top?limit="+coins+"&currency="+currency).then(read).then(function(d){
       document.getElementById("cs-tk").innerHTML='<span class="lb">'+label+'</span>'+d.map(function(c){var ch=c.price_change_percentage_24h||0;return'<span><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cv">'+money(c.current_price)+'</span><span class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</span></span>'}).join('<span style="color:'+border+'">|</span>')+'<span style="font-size:10px;color:'+sub+'">'+credit+'</span>'+ftHtml;
-    });
+    }).catch(unavailable("cs-tk"));
   }
 
   else if(type==="portfolio"||type==="portfolio-advanced"){
@@ -284,19 +291,19 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
     function loadPortfolio(){
       if(!saved.length){document.getElementById("cs-pl").innerHTML='<div style="color:'+sub+';font-size:12px;text-align:center;padding:10px">Add coins above</div>';document.getElementById("cs-pt").textContent="";return;}
       var ids=saved.map(function(x){return x.id}).join(",");
-      fetch(API+"/v1/market/coins?ids="+ids+"&currency="+currency).then(function(r){return r.json()}).then(function(d){
+      fetch(API+"/v1/market/coins?ids="+ids+"&currency="+currency).then(read).then(function(d){
         var total=0;var totalCost=0;
         var rows=saved.map(function(s,i){var coin=d.find(function(c){return c.id===s.id});if(!coin)return"";var val=(coin.current_price||0)*s.qty;var ch=coin.price_change_percentage_24h||0;total+=val;var cls=ch>=0?"pm":"pl";return'<div class="rw"><span>'+coin.symbol.toUpperCase()+' '+s.qty+' <span class="'+cls+'" style="font-size:10px">('+(ch>=0?"+":"")+ch.toFixed(1)+'%)</span></span><span>'+money(val,{minimumFractionDigits:2,maximumFractionDigits:2})+'</span></div>'}).join("");
         document.getElementById("cs-pl").innerHTML=rows;
         document.getElementById("cs-pt").textContent="Total: "+money(total,{minimumFractionDigits:2,maximumFractionDigits:2});
-      });
+      }).catch(unavailable("cs-pl"));
     }
   }
 
   else if(type==="whale-alerts"||type==="whale-tracker"){
     host.innerHTML='<style>#cs-wa{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;border:1px solid '+border+'}#cs-wa .hd{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}#cs-wa .dot{width:8px;height:8px;border-radius:50%;background:#ff4757;animation:cs-pulse 2s infinite}#cs-wa .rw{background:'+card+';border-radius:8px;padding:8px;margin-bottom:6px;font-size:12px}#cs-wa .rw .vl{color:'+accent+';font-weight:700}#cs-wa .rw .tm{color:'+sub+';font-size:10px;float:right}#cs-wa .rw .ad{color:'+sub+';font-size:10px;word-break:break-all}#cs-wa .rw .lb{font-size:10px;color:'+sub+'}#cs-wa .ft{text-align:center;font-size:10px;color:'+sub+';margin-top:8px}#cs-wa .ft a{color:'+accent+';text-decoration:none}@keyframes cs-pulse{0%,100%{opacity:1}50%{opacity:.3}}</style><div id="cs-wa"><div class="hd"><span class="dot"></span> Whale Alerts</div><div id="cs-wl"><div style="color:'+sub+'">Loading...</div></div><div class="ft">Powered by <a href="https://rapidapi.com/storbaz/api/chainsight" target="_blank">ChainSight</a></div></div>';
     var minVal=type==="whale-tracker"?"500":"100";
-    fetch(API+"/v1/whales/eth?min_value="+minVal+"&limit=5").then(function(r){return r.json()}).then(function(d){
+    fetch(API+"/v1/whales/eth?min_value="+minVal+"&limit=5").then(read).then(function(d){
       var filtered=d.filter(function(t){return t.hash});
       if(!filtered.length){document.getElementById("cs-wl").innerHTML='<div style="color:'+sub+'">No recent whales</div>';return;}
       document.getElementById("cs-wl").innerHTML=filtered.map(function(tx){
@@ -304,13 +311,13 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
         var lbl=tx.label?'<div class="lb">'+tx.label+'</div>':"";
         return'<div class="rw"><span class="tm">'+tm+'</span><div class="vl">'+tx.value+' ETH</div>'+lbl+'<div class="ad">'+(tx.from_address||"").slice(0,16)+'...</div></div>';
       }).join("");
-    });
+    }).catch(unavailable("cs-wl"));
   }
 
   else if(type==="alerts-live"){
-    host.innerHTML='<style>#cs-al{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;border:1px solid '+border+'}#cs-al .hd{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}#cs-al .dot{width:8px;height:8px;border-radius:50%5;background:'+accent+';animation:cs-pulse 1.5s infinite}#cs-al .rw{background:'+card+';border-radius:8px;padding:8px;margin-bottom:6px;font-size:12px;border-left:3px solid '+accent+'}#cs-al .rw .vl{color:'+accent+';font-weight:700;font-size:14px}#cs-al .rw .rp{color:#ff4757;font-size:11px}#cs-al .rw .tm{color:'+sub+';font-size:10px;float:right}#cs-al .ft{text-align:center;font-size:10px;color:'+sub+';margin-top:8px}@keyframes cs-pulse{0%,100%{opacity:1}50%{opacity:.3}}</style><div id="cs-al"><div class="hd"><span class="dot"></span> Live Whale Tracker</div><div id="cs-alr"><div style="color:'+sub+'">Loading...</div></div><div class="ft">Auto-refreshes every 60s | ChainSight Pro</div></div>';
+    host.innerHTML='<style>#cs-al{font-family:-apple-system,sans-serif;background:'+bg+';color:'+txt+';padding:16px;border-radius:12px;max-width:400px;border:1px solid '+border+'}#cs-al .hd{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}#cs-al .dot{width:8px;height:8px;border-radius:50%5;background:'+accent+';animation:cs-pulse 1.5s infinite}#cs-al .rw{background:'+card+';border-radius:8px;padding:8px;margin-bottom:6px;font-size:12px;border-left:3px solid '+accent+'}#cs-al .rw .vl{color:'+accent+';font-weight:700;font-size:14px}#cs-al .rw .rp{color:#ff4757;font-size:11px}#cs-al .rw .tm{color:'+sub+';font-size:10px;float:right}#cs-al .ft{text-align:center;font-size:10px;color:'+sub+';margin-top:8px}@keyframes cs-pulse{0%,100%{opacity:1}50%{opacity:.3}}</style><div id="cs-al"><div class="hd"><span class="dot"></span> Live Whale Tracker</div><div id="cs-alr"><div style="color:'+sub+'">Loading...</div></div><div class="ft">Auto-refreshes every 5 min | ChainSight Pro</div></div>';
     function loadAlerts(){
-      fetch(API+"/v1/whales/eth?min_value=50&limit=10").then(function(r){return r.json()}).then(function(d){
+      fetch(API+"/v1/whales/eth?min_value=50&limit=10").then(read).then(function(d){
         var f=d.filter(function(t){return t.hash}).slice(0,5);
         if(!f.length){document.getElementById("cs-alr").innerHTML='<div style="color:'+sub+'">No recent activity</div>';return;}
         document.getElementById("cs-alr").innerHTML=f.map(function(tx){
@@ -318,9 +325,9 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
           var val=tx.value||0;
           return'<div class="rw"><span class="tm">'+tm+'</span><div class="vl">'+val+' ETH</div>'+(tx.label?'<div class="rp">'+tx.label+'</div>':'')+'</div>';
         }).join("");
-      });
+      }).catch(unavailable("cs-alr"));
     }
-    loadAlerts();setInterval(loadAlerts,60000);
+    loadAlerts();setInterval(loadAlerts,REFRESH);
   }
 
   else{
@@ -328,11 +335,11 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
     async function load(){try{
       var t=await fetch(API+"/v1/market/top?limit="+coins+"&currency="+currency);
       var r=await fetch(API+"/v1/market/fear-greed");
-      var td=await t.json(),rd=await r.json();
+      var td=await read(t),rd=await read(r);
       document.getElementById("cs-fg").innerHTML='<div class="v">'+rd.value+'</div><div class="l">'+rd.classification+'</div>';
       document.getElementById("cs-coins").innerHTML=td.map(function(c){var ch=c.price_change_percentage_24h||0;return'<div class="c"><div class="ci"><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cn">'+c.name+'</span></div><div class="cp"><div class="cv">'+money(c.current_price)+'</div><div class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</div></div></div>'}).join("");
     }catch(e){}}
-    load();setInterval(load,60000);
+    load();setInterval(load,REFRESH);
   }
 })();"""
         return Response(

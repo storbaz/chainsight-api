@@ -6,14 +6,15 @@ from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from cachetools import TTLCache
+from cachetools import LRUCache, TTLCache
 from app.config import settings
 
 cache = TTLCache(maxsize=500, ttl=300)
 quotes_cache = TTLCache(maxsize=5000, ttl=300)
 daily_cache = TTLCache(maxsize=500, ttl=3600)
 directory_cache = TTLCache(maxsize=1, ttl=86400)
-stale_cache: dict = {}
+# Bounded because its keys carry text sent by the caller.
+stale_cache = LRUCache(maxsize=500)
 http_client = httpx.AsyncClient(timeout=15)
 logger = logging.getLogger(__name__)
 
@@ -101,7 +102,8 @@ class MarketService:
     @staticmethod
     def _save(key: str, result):
         cache[key] = result
-        stale_cache[key] = result
+        if result:
+            stale_cache[key] = result
         return result
 
     async def _directory(self) -> tuple[dict, dict]:

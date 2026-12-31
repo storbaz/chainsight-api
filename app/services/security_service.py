@@ -19,6 +19,25 @@ CHAIN_ID_MAP = {
 }
 
 
+# Without these nobody can say that a token is safe to buy.
+ESSENTIAL = ("is_honeypot", "buy_tax", "sell_tax")
+UNSELLABLE_TAX = 0.5
+
+
+def _flag(data: dict, name: str) -> bool | None:
+    """GoPlus leaves a field out, or empty, when it could not check it: that is not a 'no'."""
+    return {"1": True, "0": False}.get(str(data.get(name, "")))
+
+
+def _tax(data: dict, name: str) -> float | None:
+    value = data.get(name)
+    return None if value in (None, "") else float(value)
+
+
+def _percent(tax: float | None) -> float | None:
+    return None if tax is None else round(tax * 100, 2)
+
+
 class SecurityService:
 
     async def check_honeypot(
@@ -44,19 +63,19 @@ class SecurityService:
             if not result_data:
                 return {"error": "Token not found on this chain", "chain": chain, "address": address}
 
-            buy_tax = float(result_data.get("buy_tax", 0) or 0)
-            sell_tax = float(result_data.get("sell_tax", 0) or 0)
-            is_open_source = result_data.get("is_open_source") == "1"
-            owner_change_balance = result_data.get("owner_change_balance") == "1"
-            hidden_owner = result_data.get("hidden_owner") == "1"
-            selfdestruct = result_data.get("is_selfdestruct") == "1"
-            external_call = result_data.get("external_call") == "1"
-            can_take_back_ownership = result_data.get("can_take_back_ownership") == "1"
-            is_proxy = result_data.get("is_proxy") == "1"
-            slippage_modifiable = result_data.get("slippage_modifiable") == "1"
-            trading_cooldown = result_data.get("trading_cooldown") == "1"
-            cannot_sell_all = result_data.get("cannot_sell_all") == "1"
-            is_honeypot = result_data.get("is_honeypot") == "1"
+            buy_tax = _tax(result_data, "buy_tax")
+            sell_tax = _tax(result_data, "sell_tax")
+            is_open_source = _flag(result_data, "is_open_source")
+            owner_change_balance = _flag(result_data, "owner_change_balance")
+            hidden_owner = _flag(result_data, "hidden_owner")
+            selfdestruct = _flag(result_data, "is_selfdestruct")
+            external_call = _flag(result_data, "external_call")
+            can_take_back_ownership = _flag(result_data, "can_take_back_ownership")
+            is_proxy = _flag(result_data, "is_proxy")
+            slippage_modifiable = _flag(result_data, "slippage_modifiable")
+            trading_cooldown = _flag(result_data, "trading_cooldown")
+            cannot_sell_all = _flag(result_data, "cannot_sell_all")
+            is_honeypot = _flag(result_data, "is_honeypot")
 
             risk_flags = []
             risk_score = 0
@@ -67,10 +86,10 @@ class SecurityService:
             if cannot_sell_all:
                 risk_flags.append("Cannot sell full balance")
                 risk_score += 30
-            if buy_tax > 0.1:
+            if buy_tax is not None and buy_tax > 0.1:
                 risk_flags.append(f"High buy tax: {buy_tax*100:.1f}%")
                 risk_score += 20
-            if sell_tax > 0.1:
+            if sell_tax is not None and sell_tax > 0.1:
                 risk_flags.append(f"High sell tax: {sell_tax*100:.1f}%")
                 risk_score += 25
             if slippage_modifiable:
@@ -101,12 +120,21 @@ class SecurityService:
                 risk_flags.append("Proxy contract (logic can change)")
                 risk_score += 5
 
+            missing = [name for name in ESSENTIAL if result_data.get(name) in (None, "")]
+            if missing:
+                risk_flags.append(f"Could not be checked: {', '.join(missing)}")
+
+            # Any of these alone means that the buyer loses the money, whatever else looks fine.
+            if is_honeypot or cannot_sell_all or (sell_tax or 0) >= UNSELLABLE_TAX or (buy_tax or 0) >= UNSELLABLE_TAX:
+                risk_score = max(risk_score, 70)
             risk_score = min(risk_score, 100)
 
             if risk_score >= 70:
                 verdict = "DANGER - High probability of scam"
             elif risk_score >= 40:
                 verdict = "SUSPICIOUS - Proceed with caution"
+            elif missing or not is_open_source:
+                verdict = "UNKNOWN - Not enough data to say whether it is safe"
             elif risk_score >= 15:
                 verdict = "LOW RISK - Some warnings found"
             else:
@@ -120,8 +148,8 @@ class SecurityService:
                 "verdict": verdict,
                 "risk_flags": risk_flags,
                 "token_data": {
-                    "buy_tax": round(buy_tax * 100, 2),
-                    "sell_tax": round(sell_tax * 100, 2),
+                    "buy_tax": _percent(buy_tax),
+                    "sell_tax": _percent(sell_tax),
                     "is_open_source": is_open_source,
                     "owner_change_balance": owner_change_balance,
                     "hidden_owner": hidden_owner,
@@ -134,7 +162,7 @@ class SecurityService:
                     "holder_count": int(result_data.get("holder_count", 0) or 0),
                     "lp_holder_count": int(result_data.get("lp_holder_count", 0) or 0),
                     "lp_total_supply": float(result_data.get("lp_total_supply", 0) or 0),
-                    "is_true_token": result_data.get("is_true_token") == "1",
+                    "is_true_token": _flag(result_data, "is_true_token"),
                 },
                 **CREDIT,
             }
@@ -178,20 +206,20 @@ class SecurityService:
                 "creator_balance": float(result_data.get("creator_balance", 0) or 0),
                 "creator_percent": float(result_data.get("creator_percent", 0) or 0),
                 "top_10_holder_rate": float(result_data.get("top_10_holder_rate", 0) or 0),
-                "is_open_source": result_data.get("is_open_source") == "1",
-                "is_proxy": result_data.get("is_proxy") == "1",
-                "is_mintable": result_data.get("is_mintable") == "1",
-                "owner_change_balance": result_data.get("owner_change_balance") == "1",
-                "can_take_back_ownership": result_data.get("can_take_back_ownership") == "1",
-                "hidden_owner": result_data.get("hidden_owner") == "1",
-                "selfdestruct": result_data.get("is_selfdestruct") == "1",
-                "external_call": result_data.get("external_call") == "1",
-                "buy_tax": round(float(result_data.get("buy_tax", 0) or 0) * 100, 2),
-                "sell_tax": round(float(result_data.get("sell_tax", 0) or 0) * 100, 2),
-                "is_honeypot": result_data.get("is_honeypot") == "1",
-                "slippage_modifiable": result_data.get("slippage_modifiable") == "1",
-                "trading_cooldown": result_data.get("trading_cooldown") == "1",
-                "cannot_sell_all": result_data.get("cannot_sell_all") == "1",
+                "is_open_source": _flag(result_data, "is_open_source"),
+                "is_proxy": _flag(result_data, "is_proxy"),
+                "is_mintable": _flag(result_data, "is_mintable"),
+                "owner_change_balance": _flag(result_data, "owner_change_balance"),
+                "can_take_back_ownership": _flag(result_data, "can_take_back_ownership"),
+                "hidden_owner": _flag(result_data, "hidden_owner"),
+                "selfdestruct": _flag(result_data, "is_selfdestruct"),
+                "external_call": _flag(result_data, "external_call"),
+                "buy_tax": _percent(_tax(result_data, "buy_tax")),
+                "sell_tax": _percent(_tax(result_data, "sell_tax")),
+                "is_honeypot": _flag(result_data, "is_honeypot"),
+                "slippage_modifiable": _flag(result_data, "slippage_modifiable"),
+                "trading_cooldown": _flag(result_data, "trading_cooldown"),
+                "cannot_sell_all": _flag(result_data, "cannot_sell_all"),
                 "dex_list": [
                     {
                         "name": dex.get("name", ""),

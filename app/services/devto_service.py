@@ -176,36 +176,28 @@ import httpx
 
 API = "https://chainsight-api.onrender.com"
 
-async def check_token(address: str):
+def check_token(address: str):
     resp = httpx.get(f"{{API}}/v1/security/honeypot/{{address}}")
     data = resp.json()
 
-    if data.get("is_honeypot"):
-        print("🚨 HONEYPOT DETECTED — Do not buy!")
-        return False
+    for flag in data["risk_flags"]:
+        print(f"⚠️ {{flag}}")
 
-    risk = data.get("risk_level", "unknown")
-    sell_tax = data.get("sell_tax", 0)
-
-    if risk == "high" or sell_tax > 10:
-        print(f"⚠️ High risk — Sell tax: {{sell_tax}}%")
-        return False
-
-    print(f"✅ Looks safe — Risk: {{risk}}")
-    return True
+    # SAFE, LOW RISK, SUSPICIOUS, DANGER, or UNKNOWN when there is not enough data
+    print(data["verdict"])
+    return data["verdict"].startswith("SAFE")
 ```
 
 ## Batch Check Multiple Tokens
 
 ```python
-addresses = ["0xtoken1", "0xtoken2", "0xtoken3"]
+tokens = [
+    {{"address": "0xtoken1", "chain": "ethereum"}},
+    {{"address": "0xtoken2", "chain": "bsc"}},
+]
 
-resp = httpx.post(f"{{API}}/v1/security/batch-check",
-    json={{"addresses": addresses}})
-
-for result in resp.json().get("results", []):
-    status = "🚨" if result.get("is_honeypot") else "✅"
-    print(f"{{status}} {{result['address'][:10]}}...")
+for result in httpx.post(f"{{API}}/v1/security/batch-check", json=tokens).json():
+    print(f"{{result['address'][:10]}}... {{result.get('verdict') or result['error']}}")
 ```
 
 ## Red Flags Before You Buy

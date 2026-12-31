@@ -24,7 +24,9 @@ TIMEOUT = 60
 READ_ONLY = {"readOnlyHint": True, "openWorldHint": True}
 
 CHAINSIGHT_BASE = os.environ.get("CHAINSIGHT_BASE_URL", "https://chainsight-api.onrender.com")
-http_client = httpx.AsyncClient(base_url=CHAINSIGHT_BASE, timeout=TIMEOUT)
+# All its users share one address: with the secret, the API does not apply the limit for direct calls.
+API_HEADERS = {"X-RapidAPI-Proxy-Secret": os.environ.get("RAPIDAPI_PROXY_SECRET", "")}
+http_client = httpx.AsyncClient(base_url=CHAINSIGHT_BASE, timeout=TIMEOUT, headers=API_HEADERS)
 
 
 WhaleChain = Literal["ethereum", "polygon", "arbitrum", "avalanche"]

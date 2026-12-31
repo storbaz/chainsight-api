@@ -88,6 +88,7 @@ async function init(){
     fetch(API+"/v1/market/news?limit=5").then(r=>r.json()),
   ]);
 
+  if(!Array.isArray(t))return;
   const btc=t.find(c=>c.symbol==="BTC");
   const eth=t.find(c=>c.symbol==="ETH");
   if(btc){document.getElementById("btcPrice").textContent="$"+btc.current_price.toLocaleString();document.getElementById("btcChange").innerHTML=`<span class="${btc.price_change_percentage_24h>=0?"up":"dn"}">${btc.price_change_percentage_24h>=0?"+":""}${btc.price_change_percentage_24h?.toFixed(1)||0}% 24h</span>`;}
@@ -123,7 +124,7 @@ async function loadChart(){
 }
 
 init();
-setInterval(init,60000);
+setInterval(init,300000);
 </script>
 </body>
 </html>

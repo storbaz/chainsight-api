@@ -5,6 +5,12 @@ from fastapi import Header, HTTPException
 from app.config import settings
 
 
+def came_through_rapidapi(headers) -> bool:
+    return bool(settings.RAPIDAPI_PROXY_SECRET) and _matches(
+        headers.get("x-rapidapi-proxy-secret"), settings.RAPIDAPI_PROXY_SECRET
+    )
+
+
 def _matches(provided: str | None, expected: str) -> bool:
     return bool(provided) and secrets.compare_digest(provided.encode(), expected.encode())
 

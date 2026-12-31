@@ -10,3 +10,5 @@ services:
         value: 3.12.0
       - key: TELEGRAM_TOKEN
         sync: false
+      - key: RAPIDAPI_PROXY_SECRET
+        sync: false

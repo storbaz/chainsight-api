@@ -1,5 +1,6 @@
 """ChainSight Telegram Bot — Webhook mode for free hosting."""
 
+from html import escape
 import os
 import hashlib
 import json
@@ -27,6 +28,8 @@ VALID_CHAINS = ["ethereum", "bsc", "solana", "polygon", "arbitrum", "base", "opt
 
 application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
 api = FastAPI()
+# All its users share one address: with the secret, the API does not apply the limit for direct calls.
+API_HEADERS = {"X-RapidAPI-Proxy-Secret": os.environ.get("RAPIDAPI_PROXY_SECRET", "")}
 client = httpx.AsyncClient(timeout=10)
 
 # ---------- Alerts persistence ----------
@@ -108,7 +111,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def _get(path: str, params: dict = None) -> dict | None:
     try:
-        resp = await client.get(f"{CHAINSIGHT_BASE}{path}", params=params or {})
+        resp = await client.get(f"{CHAINSIGHT_BASE}{path}", params=params or {}, headers=API_HEADERS)
         if resp.status_code != 200:
             return None
         return resp.json()
@@ -218,6 +221,23 @@ async def search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
+def honeypot_report(address: str, data: dict) -> list[str]:
+    verdict = data.get("verdict") or "UNKNOWN"
+    emoji = {"SAFE": "✅", "LOW RISK": "🟡", "SUSPICIOUS": "⚠️", "DANGER": "🚨"}.get(verdict.split(" - ")[0], "❔")
+    is_honeypot = {True: "YES", False: "NO"}.get(data.get("is_honeypot"), "could not be checked")
+    lines = [
+        f"{emoji} <b>{escape(verdict)}</b>\n",
+        f"Address: <code>{escape(address[:10])}...{escape(address[-6:])}</code>",
+        f"Honeypot: <b>{is_honeypot}</b>",
+    ]
+    token = data.get("token_data") or {}
+    for label, name in (("Buy tax", "buy_tax"), ("Sell tax", "sell_tax")):
+        tax = token.get(name)
+        lines.append(f"{label}: {'could not be checked' if tax is None else f'{tax}%'}")
+    lines += [f"⚠️ {escape(flag)}" for flag in data.get("risk_flags") or []]
+    return lines
+
+
 async def honeypot(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
         await update.message.reply_text("Usage: /honeypot 0x...")
@@ -233,24 +253,7 @@ async def honeypot(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if "error" in data:
         await update.message.reply_text(f"❌ {data['error']}")
         return
-    is_hp = data.get("is_honeypot", False)
-    risk = data.get("risk_level", "unknown")
-    emoji = "🚨" if is_hp else "✅"
-    risk_emoji = {"low": "🟢", "medium": "🟡", "high": "🔴"}.get(risk, "⚪")
-    lines = [
-        f"{emoji} <b>Honeypot Check</b>\n",
-        f"Address: <code>{address[:10]}...{address[-6:]}</code>",
-        f"Honeypot: <b>{'YES' if is_hp else 'NO'}</b>",
-        f"Risk: {risk_emoji} <b>{risk.upper()}</b>",
-    ]
-    if data.get("buy_tax") is not None:
-        lines.append(f"Buy Tax: {data['buy_tax']}%")
-    if data.get("sell_tax") is not None:
-        lines.append(f"Sell Tax: {data['sell_tax']}%")
-    if data.get("owner_can_sell"):
-        lines.append("⚠️ Owner can sell")
-    if data.get("hidden_owner"):
-        lines.append("⚠️ Hidden owner")
+    lines = honeypot_report(address, data)
     lines.append('\nPowered by <a href="https://gopluslabs.io">GoPlus Security</a>')
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 

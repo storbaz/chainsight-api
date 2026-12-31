@@ -26,7 +26,7 @@ async def volume_anomaly(
 
 @router.get("/momentum")
 async def momentum_signals(
-    coin_id: str = Query("bitcoin", description="Coin ID (e.g. bitcoin, ethereum, solana)"),
+    coin_id: str = Query("bitcoin", max_length=100, description="Coin ID (e.g. bitcoin, ethereum, solana)"),
     days: int = Query(30, ge=7, le=365, description="Days of price history for analysis"),
 ):
     """Technical analysis signals: RSI, MACD, Bollinger Bands, Stochastic, VWAP with overall buy/sell bias.

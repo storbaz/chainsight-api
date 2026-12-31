@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     RAPIDAPI_PROXY_SECRET: str = ""
     DATABASE_URL: str = ""
 
+    # For calls that do not come through RapidAPI: widgets, the extension and anybody using the origin.
+    DIRECT_LIMIT_PER_MINUTE: int = 60
+    DIRECT_LIMIT_PER_DAY: int = 300
+
     CACHE_TTL: int = 60
 
 

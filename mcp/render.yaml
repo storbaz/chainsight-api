@@ -10,3 +10,5 @@ services:
         value: 3.12.0
       - key: CHAINSIGHT_BASE_URL
         value: https://chainsight-api.onrender.com
+      - key: RAPIDAPI_PROXY_SECRET
+        sync: false
