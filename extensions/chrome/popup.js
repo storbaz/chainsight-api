@@ -155,6 +155,24 @@ async function loadWhales() {
 }
 
 // News
+// Headlines come from other sites: as text and with http(s) links only, they cannot run code here.
+function newsItem(a) {
+  const item = document.createElement("div");
+  item.className = "news-item";
+  const link = document.createElement("a");
+  link.textContent = a.title;
+  if (/^https?:\/\//i.test(a.url || "")) {
+    link.href = a.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+  }
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = a.source + (a.published ? " - " + a.published.split("T")[0] : "");
+  item.append(link, meta);
+  return item;
+}
+
 async function loadNews() {
   try {
     const r = await fetch(`${API}/v1/market/news?limit=6`);
@@ -163,9 +181,7 @@ async function loadNews() {
       document.getElementById("news").innerHTML = '<div class="empty">No news available</div>';
       return;
     }
-    document.getElementById("news").innerHTML = d.articles.map(a =>
-      `<div class="news-item"><a href="${a.url}" target="_blank">${a.title}</a><div class="meta">${a.source} ${a.published ? "- " + a.published.split("T")[0] : ""}</div></div>`
-    ).join("");
+    document.getElementById("news").replaceChildren(...d.articles.map(newsItem));
   } catch (e) {
     document.getElementById("news").innerHTML = '<div class="loading">Error</div>';
   }

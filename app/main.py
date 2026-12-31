@@ -338,7 +338,7 @@ section h2{font-size:14px;color:#00d4aa;margin-bottom:8px;text-transform:upperca
       var td=await read(t),rd=await read(r);
       document.getElementById("cs-fg").innerHTML='<div class="v">'+rd.value+'</div><div class="l">'+rd.classification+'</div>';
       document.getElementById("cs-coins").innerHTML=td.map(function(c){var ch=c.price_change_percentage_24h||0;return'<div class="c"><div class="ci"><span class="cs">'+c.symbol.toUpperCase()+'</span><span class="cn">'+c.name+'</span></div><div class="cp"><div class="cv">'+money(c.current_price)+'</div><div class="cc '+(ch>=0?"up":"dn")+'">'+(ch>=0?"+":"")+ch.toFixed(1)+'%</div></div></div>'}).join("");
-    }catch(e){}}
+    }catch(e){if(!document.getElementById("cs-coins").innerHTML){document.getElementById("cs-fg").innerHTML="";unavailable("cs-coins")();}}}
     load();setInterval(load,REFRESH);
   }
 })();"""

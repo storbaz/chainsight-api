@@ -80,6 +80,17 @@ select:hover,button:hover{border-color:#00d4aa}
 const API="https://chainsight-api.onrender.com";
 let chart;
 
+// Headlines come from other sites: as text and with http(s) links only, they cannot run code here.
+function newsItem(a){
+  const item=document.createElement("div");item.className="news-item";
+  const link=document.createElement("a");link.textContent=a.title;
+  if(/^https?:\/\//i.test(a.url||"")){link.href=a.url;link.target="_blank";link.rel="noopener";}
+  const meta=document.createElement("div");meta.className="meta";
+  meta.textContent=a.source+(a.published?" - "+a.published.split("T")[0]:"");
+  item.append(link,meta);
+  return item;
+}
+
 async function init(){
   const[t,f,g,n]=await Promise.all([
     fetch(API+"/v1/market/top?limit=5").then(r=>r.json()),
@@ -100,7 +111,7 @@ async function init(){
   document.getElementById("gasValue").textContent=g.average||"--";
   document.getElementById("gasSub").textContent=`${g.low||"--"} / ${g.fast||"--"}`;
 
-  document.getElementById("news").innerHTML=(n.articles||[]).map(a=>`<div class="news-item"><a href="${a.url}" target="_blank">${a.title}</a><div class="meta">${a.source} ${a.published?"- "+a.published.split("T")[0]:""}</div></div>`).join("");
+  document.getElementById("news").replaceChildren(...(n.articles||[]).map(newsItem));
 
   loadChart();
 }

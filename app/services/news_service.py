@@ -62,10 +62,10 @@ class NewsService:
                     if title:
                         articles.append({
                             "title": title,
-                            "url": link or "",
+                            "url": self._web_url(link),
                             "published": pub_date or "",
                             "description": description,
-                            "image": image,
+                            "image": self._web_url(image),
                             "source": self._extract_source(feed_url),
                         })
             except Exception:
@@ -89,6 +89,11 @@ class NewsService:
     def _get_text(item, tag: str) -> str | None:
         el = item.find(tag)
         return el.text.strip() if el is not None and el.text else None
+
+    @staticmethod
+    def _web_url(url: str | None) -> str:
+        # A feed could carry a "javascript:" link, and callers put these straight into their pages.
+        return url if url and url.lower().startswith(("http://", "https://")) else ""
 
     @staticmethod
     def _clean_html(html: str) -> str:
