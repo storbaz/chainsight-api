@@ -316,6 +316,16 @@ async def whales(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
+def news_lines(articles):
+    # Headlines come from other sites: unescaped, a "<" makes Telegram reject the whole message.
+    lines = ["📰 <b>Latest Crypto News</b>\n"]
+    for a in articles:
+        title, url = escape(a.get("title", "")[:80]), a.get("url")
+        lines.append(f'• <a href="{escape(url)}">{title}</a>' if url else f"• {title}")
+        lines.append(f"  <i>{escape(a.get('source', ''))}</i>")
+    return lines
+
+
 async def news(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = await _get("/v1/market/news", {"limit": 5})
     if not data:
@@ -325,14 +335,7 @@ async def news(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not articles:
         await update.message.reply_text("No news available right now.")
         return
-    lines = ["📰 <b>Latest Crypto News</b>\n"]
-    for a in articles[:5]:
-        title = a.get("title", "")[:80]
-        source = a.get("source", "")
-        url = a.get("url", "#")
-        lines.append(f'• <a href="{url}">{title}</a>')
-        lines.append(f"  <i>{source}</i>")
-    await update.message.reply_text("\n".join(lines), parse_mode="HTML", disable_web_page_preview=True)
+    await update.message.reply_text("\n".join(news_lines(articles[:5])), parse_mode="HTML", disable_web_page_preview=True)
 
 
 # ---------- Price Alerts ----------

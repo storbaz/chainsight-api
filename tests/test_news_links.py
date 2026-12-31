@@ -1,3 +1,5 @@
+import os
+
 import httpx
 import pytest
 
@@ -22,3 +24,16 @@ async def test_only_web_links_are_returned(monkeypatch):
     result = await news.news_service.get_crypto_news(source="coindesk")
     news.cache.clear()
     assert [(a["url"], a["image"]) for a in result["articles"]] == [("", ""), ("https://example.com/a", "")]
+
+
+def test_the_bot_escapes_headlines(monkeypatch):
+    pytest.importorskip("telegram")
+    monkeypatch.setitem(os.environ, "TELEGRAM_TOKEN", "1:test")
+    from integrations.telegram_bot import news_lines
+
+    text = "\n".join(news_lines([
+        {"title": "BTC < 100k & <b>up", "url": 'https://example.com/?a=1&b="x"', "source": "CoinDesk"},
+        {"title": "Without link", "url": "", "source": "CoinDesk"},
+    ]))
+    assert '<a href="https://example.com/?a=1&amp;b=&quot;x&quot;">BTC &lt; 100k &amp; &lt;b&gt;up</a>' in text
+    assert "• Without link" in text
